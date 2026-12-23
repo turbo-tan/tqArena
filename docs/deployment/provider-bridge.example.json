@@ -1,0 +1,15 @@
+{
+  "auth": {"env": "ARENA_BRIDGE_TOKEN"},
+  "timeout_seconds": 180,
+  "providers": {
+    "claude": {"kind": "claude-cli", "models": ["sonnet"], "executable": "claude"},
+    "codex": {"kind": "codex", "models": ["gpt-6.1-sol"], "executable": "codex"},
+    "max": {
+      "kind": "openai",
+      "models": ["Qwen-Ambassador/Qwen3.8-Max"],
+      "base_url": "https://api-inference.modelscope.ai/v1",
+      "api_key_ref": {"env": "MODELSCOPE_API_KEY"},
+      "drop_params": ["top_k", "reasoning_effort", "chat_template_kwargs", "thinking_budget"]
+    }
+  }
+}

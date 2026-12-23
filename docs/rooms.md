@@ -1,0 +1,47 @@
+# Rooms
+
+In a Room, several models discuss your question in one thread.
+
+1. Open **Rooms**, then **New room**. Choose a model for each person and give each one a name and a role. The same model can take
+   part twice.
+2. Write a message. `@name` asks one person, and only that person answers. `@all` asks everybody, up to the limit in the settings.
+   Without a name, tqArena chooses by role and then in turn.
+3. **Summarise** asks the lead to sum up. **Stop** ends the answers and keeps what was written.
+
+Someone else joins when an answer names them, if **Replies between models** allows it.
+
+## Room settings
+
+| Setting | What it does |
+|---|---|
+| How many answer each message | 1 to 4 |
+| Replies between models | Off, or how often they answer each other after that. Names in code and quotes do not count |
+| Who writes the summary | The person who sums up |
+| Draft and improve | Each model writes a draft without seeing the others, then one better answer is made |
+| Crew | People with tasks work on one goal in steps. See [workers on other machines](crew-remote.md) |
+
+**Why did these people answer?** shows how the people were chosen.
+
+## Commands
+
+You can write `/mute name`, `/unmute name`, `/pin name`, `/unpin name` and `/synthesize` (the same as Summarise). Models cannot
+use them.
+
+## Good to know
+
+- The discussion goes on when you close the page. Open the Room again to read it.
+- Thinking is shown separately and is not sent to the other people.
+- An answer that repeats an earlier one word for word is folded. The full text stays in the log.
+- Long discussions: when older messages no longer fit, the models get a note that something was left out.
+- A profile can give a person tools. The most a Room can hold is in [Production](production.md#room-operational-limits).
+
+## Several models on one GPU
+
+tqArena does not send a server more requests at once than it can take. It asks tqLLM (`GET /admin/slots`) or llama.cpp
+(`GET /slots`) how many that is. Without an answer it sends one at a time. In the settings file, `parallel` (1 to 64) on a
+connection sets the number yourself.
+
+Rooms and coding tools leave the last place free for you. Chat windows never wait. On a server that takes several requests at once, they count.
+
+Connections with the same address share one queue. If two servers use the same GPU, give both the same `host_gpu` text, for example
+`gpu-server:0`, and they share one too. `GET /api/admission` shows each queue.

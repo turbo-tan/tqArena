@@ -1,0 +1,7 @@
+{
+  "id": "text",
+  "transport": "stdio",
+  "command": "/absolute/path/to/arena/.venv/bin/python",
+  "args": ["/absolute/path/to/tq_arena/plugins/mcp/text_tools.py"],
+  "enabled": false
+}

@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine calendar - tqArena</title>
+<link rel="stylesheet" href="/static/ui/theme.css">
+<link rel="stylesheet" href="/static/ui/ui.css">
+<link rel="stylesheet" href="/static/ui/tasks.css">
+<script src="/static/ui/theme.js"></script>
+<style>
+/* Layout of the machine calendar. Colours come from theme.css, buttons, fields and dialogs from ui.css. */
+:root{--booking:var(--good);--claim:var(--warn)}
+body{display:flex;flex-direction:column}
+main{flex:1;min-height:0;overflow:auto;width:100%;max-width:1560px;margin:0 auto;padding:var(--space-1) var(--space-4) var(--space-6)}
+.muted{color:var(--muted)}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-bottom:var(--space-3)}
+.tools .period{font-weight:600;min-width:9ch}.tools .pri{margin-left:auto}
+.next-dates::before{transform:scaleX(-1)}
+.calendar-options{position:relative}
+.options-panel{position:absolute;z-index:7;left:0;top:calc(100% + 5px);display:grid;gap:var(--space-3);width:min(300px,calc(100vw - 24px));padding:var(--space-4);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.legend{display:flex;gap:14px;margin-bottom:10px;color:var(--muted);flex-wrap:wrap}
+.legend span::before{content:"";width:9px;height:9px;border-radius:50%;display:inline-block;background:var(--legend);margin-right:5px}
+#calendarScroll{overflow:auto;max-width:100%}
+#days{display:grid;gap:8px}#days:not(.timeline){max-width:820px}
+#calendarScroll.timeline-scroll{max-height:max(400px,calc(100dvh - 190px));border:1px solid var(--line);border-radius:var(--radius)}
+#days.timeline{--slot-height:26px;--columns:7;display:grid;grid-template-columns:66px repeat(var(--columns),minmax(132px,1fr));gap:0;min-width:1000px}
+#days.timeline[data-view=workweek]{--columns:5;min-width:726px}
+#days.timeline[data-view=day]{--columns:1;min-width:0;grid-template-columns:66px minmax(0,1fr)}
+.time-heading{position:sticky;top:0;z-index:4;min-height:43px;display:flex;align-items:center;gap:5px;padding:6px 9px;background:var(--raised);border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
+.time-heading h2{font-size:var(--size-control)}.time-heading[data-today]{color:var(--accent)}
+.time-heading.corner{left:0;z-index:5;font-size:var(--size-small);color:var(--muted)}
+.time-scale,.time-lane{position:relative;min-width:0;background:var(--surface);border-right:1px solid var(--line)}
+.time-scale{position:sticky;left:0;z-index:3;color:var(--muted);font-size:var(--size-small)}
+.time-scale span{height:calc(var(--slot-height) * 2);display:block;padding:3px 7px 0;text-align:right;border-bottom:1px solid var(--line)}
+.time-lane{display:grid;grid-template-rows:repeat(48,var(--slot-height))}
+.time-lane[data-today]{background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
+.slot-cell{width:100%;height:100%;min-height:0;padding:0;border:0;border-radius:0;border-bottom:1px solid var(--line);background:none}
+.slot-cell:nth-child(odd){border-bottom-style:dashed;border-bottom-color:color-mix(in srgb,var(--line) 66%,transparent)}
+.slot-cell:not(:disabled):hover,.slot-cell:focus-visible{background:color-mix(in srgb,var(--accent) 17%,var(--surface));outline-offset:-2px}
+.slot-cell:disabled{opacity:.65}
+.timeline .event{position:absolute;z-index:2;overflow:hidden;min-height:0;border-radius:6px;padding:2px 6px;line-height:1.16;gap:1px;align-content:start}
+.timeline .event .title{font-size:var(--size-small)}.timeline .event .context,.timeline .event .time{font-size:var(--size-small)}
+.timeline .event .title,.timeline .event .context{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.event .repeat-mark{color:var(--booking)}
+.timeline .event.short{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.timeline .event.short .title{overflow:hidden;text-overflow:ellipsis}
+.timeline .event.short .context{display:none}
+.day{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:9px}
+.day[data-today]{border-color:var(--accent)}
+.day-bar{display:flex;justify-content:space-between;align-items:center;gap:3px;margin-bottom:7px}
+.day-bar h2{font-size:var(--size-control)}
+.day-bar button{min-height:var(--target);min-width:var(--target);padding:2px}
+.events{display:grid;gap:6px}
+.event{display:grid;justify-content:stretch;justify-items:start;gap:1px;min-height:42px;text-align:left;width:100%;overflow-wrap:anywhere;border-left:3px solid var(--booking)}
+.event.claim{border-left-color:var(--claim)}
+.event.past{border-left-color:var(--line);background:transparent;color:var(--muted)}
+.event .time{font-size:var(--size-small);color:var(--muted)}
+.event .title{font-weight:600}
+.event .context{font-size:var(--size-small)}
+dialog p{overflow-wrap:anywhere}
+#status:not(:empty){margin:var(--space-2) 0}
+#status.error{color:var(--bad)}
+@media(max-width:800px){
+  main{padding-inline:var(--space-3)}
+  .tools .segments{order:5;flex:1 1 100%;display:flex}.tools .segments button{flex:1;padding-inline:4px}
+  .tools .calendar-options{order:6}.tools .period{flex:1}
+}
+</style>
+</head>
+<body>
+<header id="tasksHeader"></header>
+<main id="view" role="tabpanel" aria-label="Machine calendar">
+<div class="tools">
+  <button id="today">Today</button>
+  <button id="previous" class="icon ghost" data-icon="back" aria-label="Previous dates"></button>
+  <button id="next" class="icon ghost next-dates" data-icon="back" aria-label="Next dates"></button>
+  <span class="period" id="period"></span>
+  <div class="segments" role="group" aria-label="Calendar view">
+    <button data-view="day">Day</button><button data-view="week">Week</button><button data-view="workweek">Work week</button><button data-view="agenda">Agenda</button>
+  </div>
+  <details id="calendarOptions" class="fold calendar-options"><summary>Options</summary>
+    <div class="options-panel">
+      <label class="field"><span>Go to date</span><input id="focusDate" type="date"></label>
+      <label class="field"><span>Machine</span><select id="machineFilter"><option value="">All machines</option></select></label>
+      <label class="field"><span>Resource</span><select id="resourceFilter"><option value="">CPU and GPU</option><option value="cpu">CPU</option><option value="gpu">GPU</option></select></label>
+    </div>
+  </details>
+  <button id="newBooking" class="pri" data-icon="plus" disabled>Book a machine</button>
+</div>
+<div class="legend"><span style="--legend:var(--booking)">For a task</span><span style="--legend:var(--claim)">Taken directly</span><small id="timezone"></small></div>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="login" class="empty-state" hidden><p>The calendar needs a password on this tqArena. Sign in as the owner, then come back.</p>
+  <a class="button pri" href="/?view=settings&amp;section=privacy" target="_top">Open Privacy and accounts</a></div>
+<div id="firstStep" class="empty-state" hidden><p></p><button class="pri"></button></div>
+<div id="calendarScroll"><div id="days" aria-label="Calendar dates"></div></div>
+</main>
+<dialog id="bookDialog" aria-labelledby="bookTitle">
+<div class="dialog-head"><h2 id="bookTitle">Book a machine</h2><button type="button" id="closeBooking" class="icon ghost" data-icon="close" aria-label="Close"></button></div>
+<form id="bookForm" class="stack">
+  <label class="field"><span>Task</span><select id="task" required></select></label>
+  <div class="pair">
+    <label class="field"><span>Machine</span><select id="machine" required></select></label>
+    <label class="field"><span>Resource</span><select id="resource"><option value="gpu">GPU</option><option value="cpu">CPU</option></select></label>
+  </div>
+  <label class="field"><span>Starts</span><input id="starts" type="datetime-local" required></label>
+  <label class="field"><span>Ends</span><input id="ends" type="datetime-local" required></label>
+  <label class="field"><span>Repeat</span><select id="repeat"><option value="">Does not repeat</option>
+    <option value="daily">Every day</option><option value="weekdays">Every weekday</option><option value="weekly">Every week</option></select></label>
+  <label class="field" id="repeatCountField" hidden><span>How many times, with the first</span>
+    <input id="repeatCount" type="number" min="2" max="24" value="4"></label>
+  <p id="bookMessage" class="field-error" data-icon="warn" role="alert" hidden></p>
+  <div class="dialog-actions"><button type="button" id="dismissBooking">Cancel</button><button id="reserve" class="pri">Reserve</button></div>
+</form>
+</dialog>
+<dialog id="eventDialog" class="small" aria-labelledby="eventTitle">
+  <div class="dialog-head"><h2 id="eventTitle">Booking</h2><button type="button" id="dismissEvent" class="icon ghost" data-icon="close" aria-label="Close"></button></div>
+  <p id="eventInfo" class="muted"></p>
+  <p id="eventMessage" class="field-error" data-icon="warn" role="alert" hidden></p>
+  <div class="dialog-actions"><button type="button" class="danger" id="cancelOne" hidden>Cancel booking</button><button type="button" class="danger" id="cancelSeries" hidden>Cancel this and later</button>
+    <a id="taskLink" class="button" target="_top" hidden>Open task</a></div>
+</dialog>
+<script src="/static/ui/ui.js"></script>
+<script src="/static/ui/tasks.js"></script>
+<script>
+const byId = id => document.getElementById(id);
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+const dayFormat = new Intl.DateTimeFormat(undefined,{weekday:"short",month:"short",day:"numeric"});
+const timeFormat = new Intl.DateTimeFormat(undefined,{hour:"numeric",minute:"2-digit"});
+const hourFormat = new Intl.DateTimeFormat(undefined,{hour:"numeric"});
+const dateFormat = new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"});
+const linkedTask = new URLSearchParams(location.search).get("task");
+const book = byId("bookDialog"), detail = byId("eventDialog"), grid = byId("days");
+let anchor = new Date(), view = matchMedia("(max-width:800px)").matches ? "agenda" : "week";
+let calendar, revision = 0, refreshTimer, selectedEvent, loginReady = false;
+let scrollTime = null, focusSlot = "slot-0-16";
+const options = byId("calendarOptions");
+document.addEventListener("click", event => { if (options.open && !options.contains(event.target)) options.open = false; });
+options.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || !options.open) return;
+  options.open = false;
+  options.querySelector("summary").focus();
+});
+function problem(id, text) { byId(id).textContent = text || ""; byId(id).hidden = !text; }
+
+byId("timezone").textContent = zone;
+
+function node(tag, value, className) {
+  const item = document.createElement(tag);
+  if (value !== undefined) item.textContent = value;
+  if (className) item.className = className;
+  return item;
+}
+
+function shift(date, offset) {
+  const copy = new Date(date);
+  copy.setDate(copy.getDate() + offset);
+  return copy;
+}
+
+function startOfDay(date) {
+  const copy = new Date(date);
+  copy.setHours(0,0,0,0);
+  return copy;
+}
+
+function dateInput(date) {
+  return [date.getFullYear(), date.getMonth()+1, date.getDate()].map((value, i) => String(value).padStart(i ? 2 : 4,"0")).join("-");
+}
+
+function timeInput(date) {
+  const part = value => String(value).padStart(2,"0");
+  return dateInput(date) + "T" + part(date.getHours()) + ":" + part(date.getMinutes());
+}
+
+function windowForView() {
+  const day = startOfDay(anchor);
+  const first = ["week","workweek"].includes(view) ? shift(day, -((day.getDay()+6)%7)) : day;
+  const days = Array.from({length:view === "day" ? 1 : view === "workweek" ? 5 : 7}, (_, i) => shift(first, i));
+  return {first, days, until:shift(days.at(-1),1)};
+}
+
+const api = (path, method = "GET", data) => arenaTasks.api(method, path, data);
+
+function report(message, error=false) {
+  byId("status").textContent = message;
+  byId("status").classList.toggle("error",error);
+}
+
+function selectOptions(select, items, firstLabel, selected="") {
+  select.replaceChildren(...(firstLabel ? [new Option(firstLabel,"")] : []),...items.map(([text,value]) => new Option(text,value)));
+  if ([...select.options].some(option => option.value === selected)) select.value = selected;
+}
+
+function labelFor(item) {
+  if (item.source === "claim") return item.ends > calendar.now ? "In use" : "Free again";
+  return ({booked:"Reserved",running:"In use",completed:"Finished",stopped:"Stopped",
+    failed:"Failed",expired:"Time is over",cancelled:"Cancelled",stopping:"Stopping","lease lost":"Connection lost"})[item.state] || item.state;
+}
+
+function openEvent(item) {
+  selectedEvent = item;
+  byId("eventTitle").textContent = item.title || "Task booking";
+  byId("eventInfo").textContent = [item.machine,item.resource.toUpperCase(),
+    dateFormat.format(new Date(item.starts*1000)) + " to " + dateFormat.format(new Date(item.ends*1000)),
+    labelFor(item),item.holder ? "Taken by " + item.holder : ""].filter(Boolean).join(". ");
+  const link = byId("taskLink");
+  link.hidden = !item.task_id;
+  if (item.task_id) link.href = "/?task=" + encodeURIComponent(item.task_id);
+  const cancel = item.source === "booking" && item.ends > calendar.now && ["booked","running","lease lost"].includes(item.state);
+  byId("cancelOne").hidden = !cancel;
+  byId("cancelSeries").hidden = !cancel || !item.series_id;
+  problem("eventMessage");
+  detail.showModal();
+}
+
+function eventButton(item, starts, ends) {
+  const label = item.title || (item.source === "claim" ? "Machine in use" : "Task booking");
+  const event = node("button", undefined, "event " + item.source + (item.ends <= calendar.now || item.state === "cancelled" ? " past" : ""));
+  event.type = "button";
+  event.dataset.focusKey = item.source + "-" + item.id + "-" + starts;
+  const time = (item.starts < starts ? "Continues" : timeFormat.format(new Date(item.starts*1000))) + " to " +
+    (item.ends > ends ? "next day" : timeFormat.format(new Date(item.ends*1000)));
+  const context = [item.machine,item.resource.toUpperCase(),labelFor(item),item.series_id ? "Repeats" : ""].filter(Boolean).join(", ");
+  event.title = [label,time,context].join(", ");
+  event.setAttribute("aria-label", event.title);
+  const title = node("span",label,"title");
+  if (item.series_id && view !== "agenda") { const mark = node("span",undefined,"repeat-mark"); mark.dataset.icon = "retry"; title.prepend(mark); };
+  event.append(node("span",time,"time"),title,node("span",context,"context"));
+  event.onclick = () => openEvent(item);
+  return event;
+}
+
+function wallMinute(epoch) {
+  const date = new Date(epoch * 1000);
+  return date.getHours() * 60 + date.getMinutes() + date.getSeconds()/60;
+}
+
+function timeBlocks(items, starts, ends) {
+  const minutes = 24 * 60;
+  const blocks = items.map(item => {
+    const from = item.starts <= starts ? 0 : wallMinute(item.starts);
+    const to = Math.min(minutes,Math.max(from+1,item.ends >= ends ? minutes : wallMinute(item.ends)));
+    return {item,from,to};
+  }).sort((a,b) => a.from-b.from || b.to-a.to);
+  let laneEnd = [], group = [], groupEnd = -1;
+  function finish() {
+    for (const block of group) block.lanes = laneEnd.length;
+    group = [];
+    laneEnd = [];
+    groupEnd = -1;
+  }
+  for (const block of blocks) {
+    if (block.from >= groupEnd) finish();
+    let lane = laneEnd.findIndex(end => end <= block.from);
+    if (lane < 0) lane = laneEnd.length;
+    block.lane = lane;
+    laneEnd[lane] = block.to;
+    group.push(block);
+    groupEnd = Math.max(groupEnd,block.to);
+  }
+  finish();
+  return blocks;
+}
+
+function makeTimeline(days, entries) {
+  grid.append(node("div","Time","time-heading corner"));
+  for (const day of days) {
+    const heading = node("div",undefined,"time-heading");
+    if (dateInput(day) === dateInput(new Date())) heading.dataset.today = "";
+    heading.append(node("h2",dayFormat.format(day)));
+    grid.append(heading);
+  }
+  const scale = node("div",undefined,"time-scale");
+  scale.setAttribute("aria-hidden","true");
+  for (let hour = 0; hour < 24; hour++) scale.append(node("span",hourFormat.format(new Date(2026,0,1,hour))));
+  grid.append(scale);
+  days.forEach((day,column) => {
+    const lane = node("section",undefined,"time-lane");
+    lane.setAttribute("aria-label",dayFormat.format(day));
+    if (dateInput(day) === dateInput(new Date())) lane.dataset.today = "";
+    const starts = day.getTime()/1000, ends = shift(day,1).getTime()/1000;
+    for (let row = 0; row < 48; row++) {
+      const slot = new Date(day);
+      const hour = Math.floor(row/2), minute = row%2*30;
+      slot.setHours(hour,minute,0,0);
+      const button = node("button",undefined,"slot-cell");
+      button.type = "button";
+      button.tabIndex = -1;
+      button.dataset.focusKey = ["slot",column,row].join("-");
+      button.setAttribute("aria-label","Book " + dayFormat.format(day) + " at " + timeFormat.format(slot));
+      button.disabled = slot.getHours() !== hour || slot.getMinutes() !== minute || slot.getTime()/1000 < calendar.now
+        || !calendar.tasks.length || !calendar.machines.length;
+      button.onclick = () => openBooking(slot,true);
+      lane.append(button);
+    }
+    const blocks = timeBlocks(entries.filter(item => item.starts < ends && item.ends > starts),starts,ends);
+    for (const block of blocks) {
+      const event = eventButton(block.item,starts,ends);
+      event.style.top = "calc(" + (block.from/14.4) + "% + 1px)";
+      event.style.height = "max(5px, calc(" + ((block.to-block.from)/14.4) + "% - 2px))";
+      event.style.left = "calc(" + (100*block.lane/block.lanes) + "% + 2px)";
+      event.style.width = "calc(" + (100/block.lanes) + "% - 4px)";
+      event.classList.toggle("short",block.to-block.from < 45);
+      lane.append(event);
+    }
+    grid.append(lane);
+  });
+  const slots = [...grid.querySelectorAll(".slot-cell:not(:disabled)")];
+  const focus = slots.find(slot => slot.dataset.focusKey === focusSlot)
+    || slots.find(slot => slot.dataset.focusKey.endsWith("-16")) || slots[0];
+  if (focus) focus.tabIndex = 0;
+}
+
+function render() {
+  const range = windowForView();
+  const scroll = byId("calendarScroll");
+  if (grid.classList.contains("timeline") && grid.children.length) scrollTime = scroll.scrollTop;
+  const focused = grid.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
+  byId("focusDate").value = dateInput(anchor);
+  byId("period").textContent = dayFormat.format(range.first) + (range.days.length > 1 ? " to " + dayFormat.format(range.days.at(-1)) : "");
+  for (const button of document.querySelectorAll("button[data-view]")) button.setAttribute("aria-pressed",String(button.dataset.view === view));
+  grid.dataset.view = view;
+  grid.classList.toggle("timeline",view !== "agenda");
+  scroll.classList.toggle("timeline-scroll",view !== "agenda");
+  grid.replaceChildren();
+  if (!calendar) return;
+  const machine = byId("machineFilter").value, resource = byId("resourceFilter").value;
+  const entries = [...calendar.bookings.map(item => ({...item,source:"booking"})),
+    ...calendar.claims.map(item => ({...item,source:"claim"}))]
+    .filter(item => (!machine || item.machine === machine) && (!resource || item.resource === resource))
+    .sort((a,b) => a.starts - b.starts);
+  if (view !== "agenda") {
+    makeTimeline(range.days,entries);
+    scroll.scrollTop = scrollTime ?? 8*52;
+  } else for (const day of range.days) {
+    const starts = day.getTime()/1000, ends = shift(day,1).getTime()/1000;
+    const section = node("section",undefined,"day");
+    if (dateInput(day) === dateInput(new Date())) section.dataset.today = "";
+    const header = node("div",undefined,"day-bar");
+    const plus = node("button",undefined,"icon ghost");
+    plus.type = "button";
+    plus.dataset.icon = "plus";
+    plus.dataset.focusKey = "new-" + starts;
+    plus.setAttribute("aria-label","Book on " + dayFormat.format(day));
+    plus.disabled = ends <= calendar.now || !calendar.machines.length || !calendar.tasks.length;
+    plus.onclick = () => openBooking(day);
+    header.append(node("h2",dayFormat.format(day)),plus);
+    const events = node("div",undefined,"events");
+    for (const item of entries.filter(item => item.starts < ends && item.ends > starts)) {
+      events.append(eventButton(item,starts,ends));
+    }
+    if (!events.children.length) events.append(node("p","Nothing booked","muted"));
+    section.append(header,events);
+    grid.append(section);
+  }
+  if (focused) [...grid.querySelectorAll("button")].find(button => button.dataset.focusKey === focused)?.focus({preventScroll:true});
+}
+
+async function refresh(background=false) {
+  clearTimeout(refreshTimer);
+  const seq = ++revision;
+  const range = windowForView();
+  if (!background) { calendar = null; render(); byId("newBooking").disabled = true; }
+  try {
+    const snapshot = await api("/api/ops/calendar?starts=" + range.first.getTime()/1000 + "&ends=" + range.until.getTime()/1000);
+    if (seq !== revision) return;
+    const filter = byId("machineFilter");
+    calendar = snapshot;
+    if (!background || (!book.open && !detail.open && !options.contains(document.activeElement))) {
+      selectOptions(filter, snapshot.machines.map(name => [name,name]), "All machines", filter.value);
+      render();
+    }
+    byId("newBooking").disabled = !snapshot.tasks.length || !snapshot.machines.length;
+    if (!background) report("");
+    // Without a machine or a task there is nothing to book: say which comes first, with the way there.
+    const step = !snapshot.machines.length ? ["Add a machine first. Then you can book it for a task.", "Add a machine", "machines"]
+      : !snapshot.tasks.length ? ["Make a task first. Then you can book a machine for it.", "Open the tasks", "tasks"] : null;
+    const box = byId("firstStep");
+    box.hidden = !step;
+    byId("calendarScroll").hidden = Boolean(step) && !snapshot.bookings.length && !snapshot.claims.length;
+    if (step) {
+      box.firstElementChild.textContent = step[0];
+      box.lastElementChild.textContent = step[1];
+      box.lastElementChild.onclick = () => location.assign(arenaTasks.address(step[2]) + (step[2] === "machines" ? "#add" : ""));
+    }
+  } catch (error) {
+    if (seq === revision) report(error.message,true);
+  } finally {
+    if (seq === revision && loginReady) refreshTimer = setTimeout(() => refresh(true),30000);
+  }
+}
+
+function openBooking(day, exact=false) {
+  if (!calendar) return;
+  const when = new Date(day);
+  if (!exact) {
+    when.setHours(9,0,0,0);
+    if (when.getTime() < Date.now()) when.setTime(Math.ceil((Date.now()+60000)/1800000)*1800000);
+  }
+  selectOptions(byId("task"), calendar.tasks.map(task => [
+    (task.title || "Untitled task") + (task.project ? ", " + task.project : ""),task.id,
+  ]), "Choose an open task", linkedTask);
+  selectOptions(byId("machine"), calendar.machines.map(name => [name,name]), "", byId("machineFilter").value);
+  byId("resource").value = byId("resourceFilter").value || "gpu";
+  byId("starts").value = timeInput(when);
+  byId("ends").value = timeInput(new Date(when.getTime()+(exact ? 1800000 : 3600000)));
+  byId("repeat").value = "";
+  byId("repeatCountField").hidden = true;
+  byId("repeatCount").disabled = true;
+  byId("repeatCount").value = "4";
+  problem("bookMessage");
+  book.showModal();
+}
+
+byId("bookForm").onsubmit = async event => {
+  event.preventDefault();
+  const submit = byId("reserve");
+  const starts = new Date(byId("starts").value), ends = new Date(byId("ends").value);
+  if (timeInput(starts) !== byId("starts").value || timeInput(ends) !== byId("ends").value) {
+    problem("bookMessage", "Choose a time that exists in " + zone + ".");
+    return;
+  }
+  const data = {machine:byId("machine").value,resource:byId("resource").value,starts:starts.getTime()/1000,ends:ends.getTime()/1000};
+  if (byId("repeat").value) data.repeat = {frequency:byId("repeat").value,count:Number(byId("repeatCount").value),timezone:zone};
+  submit.disabled = true;
+  problem("bookMessage");
+  try {
+    const result = await api("/api/rooms/" + encodeURIComponent(byId("task").value) + "/bookings","POST",data);
+    book.close();
+    anchor = starts;
+    if (byId("machineFilter").value) byId("machineFilter").value = data.machine;
+    if (byId("resourceFilter").value) byId("resourceFilter").value = data.resource;
+    await refresh();
+    report(result.count > 1 ? result.count + " bookings made." : "Booked.");
+  } catch (error) { problem("bookMessage", error.message); }
+  finally { submit.disabled = false; }
+};
+
+async function cancel(following) {
+  if (!selectedEvent) return;
+  if (!await ui.confirm({title: following ? "Cancel this and later bookings?" : "Cancel this booking?", action: following ? "Cancel them" : "Cancel booking",
+    text: "The machine is free again for others."})) return;
+  const buttons = [byId("cancelOne"),byId("cancelSeries")];
+  buttons.forEach(button => button.disabled = true);
+  try {
+    const event = selectedEvent;
+    const result = await api("/api/rooms/" + encodeURIComponent(event.task_id) + "/bookings/" +
+      encodeURIComponent(event.id) + (following ? "?scope=following" : ""), "DELETE");
+    detail.close();
+    await refresh();
+    report(result.count > 1 ? result.count + " bookings cancelled." : "Booking cancelled.");
+  } catch (error) { problem("eventMessage", error.message); }
+  finally { buttons.forEach(button => button.disabled = false); }
+}
+
+byId("cancelOne").onclick = () => cancel(false);
+byId("cancelSeries").onclick = () => cancel(true);
+byId("newBooking").onclick = () => openBooking(anchor);
+byId("dismissEvent").onclick = () => detail.close();
+byId("dismissBooking").onclick = byId("closeBooking").onclick = () => book.close();
+byId("repeat").onchange = event => {
+  byId("repeatCountField").hidden = !event.target.value;
+  byId("repeatCount").disabled = !event.target.value;
+};
+byId("starts").onchange = event => {
+  const value = new Date(event.target.value).getTime();
+  if (Number.isFinite(value)) byId("ends").value = timeInput(new Date(value+3600000));
+};
+byId("previous").onclick = () => { anchor = shift(anchor, view === "day" ? -1 : -7); if (loginReady) refresh(); };
+byId("next").onclick = () => { anchor = shift(anchor, view === "day" ? 1 : 7); if (loginReady) refresh(); };
+byId("today").onclick = () => { anchor = new Date(); if (loginReady) refresh(); };
+byId("focusDate").onchange = event => {
+  if (!event.target.value) return;
+  anchor = new Date(event.target.value + "T12:00:00");
+  if (loginReady) refresh();
+};
+for (const button of document.querySelectorAll("button[data-view]")) button.onclick = () => {
+  view = button.dataset.view;
+  if (loginReady) refresh(); else render();
+};
+for (const id of ["machineFilter","resourceFilter"]) byId(id).onchange = render;
+grid.addEventListener("keydown", event => {
+  const delta = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+  if (!delta || !event.target.matches(".slot-cell")) return;
+  const [,column,row] = event.target.dataset.focusKey.split("-");
+  const key = ["slot",Number(column)+delta[0],Number(row)+delta[1]].join("-");
+  const next = grid.querySelector('.slot-cell[data-focus-key="' + key + '"]:not(:disabled)');
+  if (!next) return;
+  event.preventDefault();
+  grid.querySelector('.slot-cell[tabindex="0"]')?.setAttribute("tabindex","-1");
+  focusSlot = key;
+  next.tabIndex = 0;
+  next.focus();
+});
+
+(async () => {
+  render();
+  try {
+    arenaTasks.header("calendar");
+    const auth = await arenaTasks.ready;
+    if (!auth.configured || !auth.authenticated || auth.role !== "owner") {
+      byId("login").hidden = false;
+      byId("calendarScroll").hidden = true;
+      return;
+    }
+    loginReady = true;
+    await refresh();
+  } catch (error) { report(error.message,true); }
+})();
+</script>
+</body>
+</html>

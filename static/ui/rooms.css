@@ -1,0 +1,122 @@
+/* Rooms, model profiles, and the dialogs for documents, knowledge, coding tools, Smart Compare and the setup helper.
+   Layout only: colours come from theme.css, buttons, fields and dialogs from ui.css. */
+
+/* A Room */
+#roomView{flex:1;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:var(--space-2);width:100%;max-width:892px;min-height:0;margin:0 auto;padding:0 var(--space-4) var(--space-4)}
+.room-bar{display:flex;align-items:center;gap:6px;min-width:0}
+.room-summary{flex:0 1 auto;min-width:0;overflow:hidden;color:var(--muted);font-size:var(--size-small);text-overflow:ellipsis;white-space:nowrap}
+body.easy .room-summary{display:none}
+.room-bar>button{flex:none}
+#roomMembers{display:flex;flex:1 1 0;flex-wrap:wrap;gap:6px;min-width:0}
+#roomMembers span{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:3px 10px;border:1px solid var(--line);border-radius:14px;color:var(--agent-color,var(--text));font-size:var(--size-small);overflow-wrap:anywhere}
+#roomMembers .failing{border-color:var(--bad)}
+#roomMembers .failing::after{content:"could not answer";color:var(--bad)}
+.room-thread-wrap{position:relative;display:flex;min-height:0}
+#roomThread{flex:1;min-width:0;min-height:0;padding:var(--space-1);overflow:auto;overflow-anchor:none;overscroll-behavior:contain}
+#roomThread:empty::before{content:"Write a message below. Use @name to ask one person.";display:block;padding:12vh var(--space-4);color:var(--muted);text-align:center}
+#roomThread.needs-setup:empty::before{content:none}
+.room-start{position:absolute;inset:12vh 0 auto;display:grid;justify-items:center;gap:var(--space-3);max-width:460px;margin:0 auto;color:var(--muted);text-align:center}
+.room-float{position:absolute;z-index:2;top:0;right:var(--space-3);display:none;gap:4px}
+body:not(.easy) .room-thread-wrap:not(:has(.room-start:not([hidden]))) .room-float{display:flex}
+.room-float button{background:var(--surface);border-color:var(--line);min-height:32px;padding:2px 10px;font-size:var(--size-small)}
+.room-jump{position:absolute;left:50%;bottom:var(--space-2);transform:translateX(-50%);background:var(--surface);border-color:var(--line);box-shadow:var(--shadow)}
+.room-message{min-width:0;margin:0 0 var(--space-3);padding:var(--space-3) var(--space-4);border:1px solid var(--line);border-left:3px solid var(--agent-color,var(--line));border-radius:var(--radius);background:var(--surface);font-size:var(--size-text);overflow-wrap:anywhere}
+.room-message[data-kind=human]{margin-left:12%;border-color:transparent;background:var(--raised)}
+.room-message[data-kind=synth_draft]{border-style:dashed}
+.room-message:is([data-kind=synth_r1],[data-kind=synth_summary]){border-color:var(--accent)}
+.room-message[data-kind=synth_critic]{border-color:var(--warn)}
+.room-message-header{display:flex;flex-wrap:wrap;align-items:center;gap:2px var(--space-2);margin-bottom:var(--space-1);font-size:var(--size-control)}
+.room-message-header b{color:var(--agent-color,var(--text))}
+.room-message-header .room-copy,.room-copy[hidden]+.room-collapse{margin-left:auto}
+.room-message-header button.icon{color:var(--muted)}
+.room-collapse::before{transition:transform var(--fast)}.room-collapse[aria-expanded=true]::before{transform:rotate(90deg)}
+.room-message.is-collapsed .room-copy{display:none}.room-message.is-collapsed .room-collapse{margin-left:auto}
+.room-preview{display:none;flex:1;min-width:0;overflow:hidden;color:var(--muted);font-size:var(--size-small);text-overflow:ellipsis;white-space:nowrap}
+.room-message.is-collapsed>:not(.room-message-header){display:none}
+.room-message.is-collapsed .room-preview{display:block}
+.room-message.is-collapsed .room-message-header{flex-wrap:nowrap;margin:0}
+.room-body{min-width:0}
+.room-body:not(.md),.room-reasoning{white-space:pre-wrap}
+.room-message>small{display:block;margin-top:var(--space-2);color:var(--muted);font-size:var(--size-small)}
+.room-message>details{margin-top:var(--space-2);color:var(--muted);font-size:var(--size-control)}
+.room-message-actions{display:flex;flex-wrap:wrap;gap:4px;margin:var(--space-1) 0 0 -10px}
+.room-message-actions button{background:transparent;color:var(--muted);font-size:var(--size-small);padding-inline:10px}
+.room-drawing{margin:var(--space-3) 0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.room-drawing img{display:block;width:100%;max-height:440px;object-fit:contain;background:white}
+.room-drawing figcaption{padding:8px 12px;font-size:var(--size-small)}
+.room-error{display:grid;gap:var(--space-2);color:var(--bad);font-size:var(--size-control)}
+.room-error-actions{display:flex;flex-wrap:wrap;gap:6px}
+.room-error details{color:var(--muted);font-size:var(--size-small)}
+.room-error code{display:block;white-space:pre-wrap}
+#roomView.compact .room-message{margin-bottom:6px;padding:6px var(--space-3);font-size:var(--size-control)}
+.synth-badge,.room-people .tag,.crew-task-pill{padding:1px 8px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:var(--size-small)}
+.synth-badge:is(.chair,.final){border-color:var(--accent);color:var(--accent)}.synth-badge.critic{border-color:var(--warn);color:var(--warn)}
+.room-diff{margin-top:var(--space-2);padding:6px 10px;border:1px solid var(--line);border-radius:var(--radius)}
+.crew-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-bottom:var(--space-2);padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.room-thread-wrap:has(.crew-bar:not([hidden])){flex-direction:column}
+.crew-bar-text{display:grid;flex:1 1 200px;gap:4px;min-width:0}
+.crew-bar :is(.crew-bar-tasks,.crew-bar-actions){display:flex;flex-wrap:wrap;gap:6px}
+
+#roomComposer{position:relative;display:grid;gap:var(--space-2);padding:10px;border:1px solid var(--control);border-radius:var(--radius-large);background:var(--surface)}
+#roomComposer:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+#roomPrompt{width:100%;min-height:44px;max-height:30dvh;padding:8px;border:0;background:transparent;font-size:var(--size-text);resize:none}
+#roomPrompt:focus-visible{outline:0}
+#roomStatus{flex:1;min-width:0;overflow:hidden;color:var(--muted);font-size:var(--size-small);text-overflow:ellipsis;white-space:nowrap}
+#roomAttachments{display:flex;flex-wrap:wrap;gap:6px}#roomAttachments:empty{display:none}
+.room-link-entry{display:flex;flex-wrap:wrap;gap:6px}
+.room-link-entry input{flex:1 1 200px}
+.room-suggest{position:absolute;z-index:5;left:10px;bottom:calc(100% + 4px);min-width:220px;max-width:min(420px,90vw);max-height:240px;margin:0;padding:6px;border:1px solid var(--line);border-radius:14px;overflow:auto;background:var(--surface);box-shadow:var(--shadow);list-style:none}
+.room-suggest li{display:flex;align-items:center;gap:10px;min-height:var(--target);padding:6px 10px;border-radius:8px;cursor:pointer}
+.room-suggest li:is(:hover,[aria-selected=true]){background:var(--raised)}
+.room-suggest small{color:var(--muted)}
+
+/* Room settings, beside the thread */
+.room-sheet-backdrop{display:none;position:fixed;inset:0;z-index:20;background:var(--shade)}
+#roomView:has(#roomSetup:not([hidden])){margin-right:464px;width:auto} /* the thread and the message bar stay in use beside it */
+.room-sheet{position:fixed;z-index:21;inset:12px 12px 12px auto;display:flex;flex-direction:column;gap:var(--space-4);width:min(440px,calc(100vw - 24px));padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-large);overflow:auto;background:var(--surface);box-shadow:var(--shadow)}
+.room-sheet-head{display:flex;align-items:center;gap:var(--space-2)}
+.room-tabs{flex:1}
+.room-pane{display:grid;gap:var(--space-4)}
+.room-people{display:grid;margin:0;padding:0;list-style:none}
+.room-people li{display:flex;align-items:center;gap:10px;min-height:56px;border-bottom:1px solid var(--line)}
+.room-people .who{display:grid;flex:1;min-width:0;overflow-wrap:anywhere}.room-people .who small{color:var(--muted)}
+.room-people .dot{display:grid;place-items:center;width:32px;height:32px;margin:0;background:var(--agent-color,var(--accent));color:var(--surface);font-weight:600}
+.room-rule,.crew-roles-list,.crew-limits,.crew-runner-grid{display:grid;gap:var(--space-2);min-width:0}
+.room-rule .segments{display:flex}.room-rule .segments button{flex:1}
+.crew-limits{grid-template-columns:repeat(2,minmax(0,1fr))}
+.crew-role-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius)}
+.crew-role-row :is(strong,input){grid-column:1/-1}
+.room-setup-msg{min-height:1em;color:var(--bad)}.room-setup-msg.ok{color:var(--good)}
+.room-settings-hint{color:var(--muted)}
+.room-settings-hint:empty,.room-setup-msg:empty{display:none}
+
+body:not(.easy) #roomView{max-width:none}
+
+.blind-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
+.blind-grid article{align-content:start;overflow-wrap:anywhere}
+.blind-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
+.blind-intro{flex:1 1 240px}
+.blind-trial{display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
+.blind-vote{position:sticky;bottom:0;padding:var(--space-3) 0;background:var(--bg)}
+
+/* People: the New room dialog */
+.people-rows{display:grid;gap:var(--space-3)}
+.person-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:var(--space-2) var(--space-3);padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius)}
+.person-row>.row{flex-wrap:nowrap}
+.person-row:has(>.field[hidden])>.row{grid-column:1/-1}
+.field>input+input,.field>select+input{margin-top:var(--space-1)}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 var(--space-3);min-width:0;margin:0;padding:0;border:0}
+.choices legend{padding:0;font-weight:600}
+#personDialog .link{justify-self:start}
+
+@media(max-width:800px){
+  #roomView{padding:0 var(--space-2) var(--space-2)}
+  #roomComposer{padding:6px}
+  .room-message{padding:var(--space-3)}.room-message[data-kind=human]{margin-left:6%}
+  .room-sheet-backdrop{display:block}
+  #roomView:has(#roomSetup:not([hidden])){margin-right:0}
+  .room-sheet{inset:0;width:100%;border:0;border-radius:0}
+  .blind-grid,.blind-pair{grid-template-columns:minmax(0,1fr)}
+  .person-row{grid-template-columns:minmax(0,1fr)}
+  #roomSetupToggle,#roomSynthTop,#roomView .room-float{display:none} /* all of them are in the Room menu, its settings or the + menu */
+}

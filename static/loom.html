@@ -1,0 +1,1017 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasks - tqArena</title>
+<link rel="stylesheet" href="/static/ui/theme.css">
+<link rel="stylesheet" href="/static/ui/ui.css">
+<link rel="stylesheet" href="/static/ui/tasks.css">
+<script src="/static/ui/theme.js"></script>
+<style>
+/* Layout of the Tasks page. Colours come from theme.css, buttons, fields and dialogs from ui.css. */
+body{display:flex;flex-direction:column}
+main{flex:1;min-height:0;padding:var(--space-1) var(--space-4) var(--space-6);overflow:auto}
+:is(.thread,.side,.wizard) :is(input:not([type=checkbox],[type=radio]),select,textarea){width:100%}
+pre{margin:0;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);font-size:var(--size-small);white-space:pre-wrap;word-break:break-all}
+dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 10px;margin:0;font-size:var(--size-small)}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+.title{font-size:var(--size-text);font-weight:600}
+.mute{color:var(--muted)}.small{font-size:var(--size-small)}
+.board-tools{display:flex;align-items:flex-start;gap:var(--space-3);margin-bottom:var(--space-3)}
+.project-buttons{flex:1;min-width:0}.project-picker{display:none}
+.board-tools>.pri{margin-left:auto;white-space:nowrap}
+.board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:var(--space-3);overflow-x:auto}
+.col{display:flex;flex-direction:column;gap:10px;min-height:200px;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius);background:var(--raised)}
+.col.empty{min-height:0}
+.col h2{color:var(--muted);font-size:var(--size-small)}
+.col.needs:not(.empty){border-color:var(--warn);background:var(--warn-soft)}.col.needs:not(.empty) h2{color:var(--warn)}
+.col .card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;padding:var(--space-3);border:1px solid var(--line);background:var(--surface);text-align:left}
+.card b{font-size:15px}
+.card .row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.split,.chats{display:flex;flex-wrap:wrap;gap:var(--space-4)}
+.thread{flex:999 1 420px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.side:not(dialog){flex:1 1 320px;display:flex;flex-direction:column;gap:var(--space-3);max-width:420px;padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.worker-status{display:grid;gap:2px;padding:8px 10px;border-radius:var(--radius);background:var(--raised)}
+.task-activity{margin-bottom:var(--space-3);padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.task-activity summary{min-height:28px;cursor:pointer;overflow-wrap:anywhere}.task-activity summary b{margin-right:8px}
+.task-activity-body{margin-top:6px;padding-top:8px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.task-activity ol{margin:8px 0 0;padding-left:20px}.task-activity li+li{margin-top:4px}
+.booking{display:grid;gap:7px;padding:10px;border:1px solid var(--line);border-radius:var(--radius)}.booking button{justify-self:start}
+.msg{display:flex;flex-direction:column;gap:2px}
+.msg .body{padding:9px 13px;border:1px solid transparent;border-radius:var(--radius);background:var(--raised);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg[data-kind=human] .body{background:var(--accent-soft)}.msg[data-kind=plan] .body{border-color:var(--line);background:var(--surface)}
+.msg[data-kind=gate] .body{border-color:var(--warn);background:var(--warn-soft)}.msg[data-kind=result] .body{border-color:var(--good);background:var(--surface)}
+.next{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--warn);border-radius:var(--radius);background:var(--warn-soft)}
+.next h3{color:var(--warn);font-size:var(--size-control)}
+.steps{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.steps i{height:6px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--good)}.steps i.cur{background:var(--warn)}
+.list{display:flex;flex-direction:column;gap:6px}
+.agent{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.agent .status{flex:none}.agent .status+button{margin-left:auto}.agent .who{flex:1 1 160px;min-width:0}.agent .who :is(b,span){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avatar,.num{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:600}
+.num{width:26px;height:26px;font-size:var(--size-small)}
+.memory-result{padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);white-space:pre-wrap;overflow-wrap:anywhere}
+.memory-result mark{border-radius:3px;background:var(--warn-soft);color:var(--warn);font-weight:600}
+.memory-result-kind{display:block;margin-bottom:4px;color:var(--muted);font-size:var(--size-small);font-weight:600}
+.chatlist{flex:0 1 280px;display:flex;flex-direction:column;gap:6px;min-width:220px}
+.chatlist button{flex-direction:column;align-items:flex-start;gap:0;min-height:52px;padding:6px 12px;background:transparent;text-align:left}
+.chatlist button[aria-current=true]{background:var(--accent-soft)}
+.wizard{display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-large);background:var(--surface)}
+.step{display:flex;gap:var(--space-3);align-items:flex-start}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:var(--space-2)}
+.tile{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;min-height:84px;padding:var(--space-3);border-color:var(--line);background:var(--bg);text-align:left}
+.tile[aria-checked=true]{border-color:var(--accent);background:var(--accent-soft)}
+.code{display:flex;gap:var(--space-2);align-items:flex-start}.code pre{flex:1;min-width:0}
+.spin{width:12px;height:12px;border:2px solid var(--muted);border-top-color:transparent;border-radius:6px;animation:ui-spin 1s linear infinite}
+#taskChanges pre{max-height:32dvh;overflow:auto}
+@media(max-width:800px){
+  main{padding-inline:var(--space-3)}.side:not(dialog){max-width:none}
+  .project-buttons{display:none}.project-picker{display:block;flex:1;min-width:0}
+  .board{grid-template-columns:minmax(0,1fr);overflow:visible}.col{min-height:0}
+  .chatlist{flex:1 1 100%}.split:has(.next)>.side{order:-1}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{min-height:0}
+  .step{gap:var(--space-2)}.code{flex-direction:column}
+}
+</style>
+</head>
+<body>
+<div id="notice" hidden></div>
+<header id="tasksHeader"></header>
+<main id="view" role="tabpanel" aria-label="Tasks"></main>
+
+<dialog id="newTask" aria-labelledby="ntTitle">
+  <div class="dialog-head"><h2 id="ntTitle">New task</h2><button type="button" class="icon ghost" data-icon="close" data-close aria-label="Close"></button></div>
+  <form id="ntForm" class="stack">
+    <label class="field"><span>Title</span><input id="ntName" required maxlength="200" autocomplete="off"></label>
+    <label class="field"><span>Goal (what done looks like)</span><textarea id="ntGoal" rows="3" required></textarea></label>
+    <label class="field"><span>Assign to (optional)</span><select id="ntOwner"></select></label>
+    <details class="fold"><summary>More options</summary><div class="stack">
+      <label class="field"><span>Project</span><input id="ntProject" list="ntProjects" maxlength="60" placeholder="For example Website"><datalist id="ntProjects"></datalist></label>
+      <label class="field"><span>How to check it (optional)</span><input id="ntGate" placeholder="For example: all tests pass"></label>
+    </div></details>
+    <details class="fold"><summary>Built-in worker limits</summary><div class="stack">
+      <p class="help">For a model of yours that does the task. Other agents set their own limits.</p>
+      <label class="field"><span>It may use</span><select id="ntTier"><option value="1">Public web pages</option><option value="0">Only its tasks and messages</option><option value="2">Files of this task</option><option value="3">Shell and Python in a task container</option></select></label>
+      <div class="pair">
+        <label class="field"><span>Steps</span><input id="ntSteps" type="number" value="8" min="1" max="8" required></label>
+        <label class="field"><span>Seconds</span><input id="ntSeconds" type="number" value="180" min="1" max="180" required></label>
+      </div>
+      <label class="field"><span>Output tokens</span><input id="ntTokens" type="number" value="1024" min="1" max="4096" required></label>
+      <label class="field"><span>GPU reservation</span><select id="ntGpu" disabled><option value="">None</option></select></label>
+    </div></details>
+    <p id="ntError" class="field-error" role="alert" data-icon="warn" hidden></p>
+    <div class="dialog-actions"><button type="button" data-close>Cancel</button><button class="pri" type="submit">Create task</button></div>
+  </form>
+</dialog>
+
+<dialog id="machineBooking" aria-labelledby="bookingTitle">
+  <div class="dialog-head"><h2 id="bookingTitle">Book a machine</h2><button type="button" class="icon ghost" data-icon="close" data-close aria-label="Close"></button></div>
+  <form id="bookingForm" class="stack">
+    <label class="field"><span>Machine</span><select id="bookingMachine" required></select></label>
+    <label class="field"><span>Resource</span><select id="bookingResource"><option value="gpu">GPU</option><option value="cpu">CPU</option></select></label>
+    <label class="check"><input id="bookingNow" type="checkbox">Start now</label>
+    <label class="field" id="bookingStartField"><span>Starts (local time)</span><input id="bookingStarts" type="datetime-local" required></label>
+    <label class="field"><span>Ends (local time)</span><input id="bookingEnds" type="datetime-local" required></label>
+    <p class="help">The program on that machine may start its model server in this time.</p>
+    <p id="bookingMessage" class="field-error" role="alert" data-icon="warn" hidden></p>
+    <div class="dialog-actions"><button type="button" data-close>Cancel</button><button class="pri" type="submit">Reserve</button></div>
+  </form>
+</dialog>
+
+<dialog id="nodeManager" aria-labelledby="nodeTitle">
+  <div class="dialog-head"><h2 id="nodeTitle">Machine programs</h2><button type="button" class="icon ghost" data-icon="close" data-close aria-label="Close"></button></div>
+  <p class="help">A small program on each machine starts and stops the work of a booking. It needs its own key.</p>
+  <div id="nodeList" class="list"></div>
+  <form id="nodeForm" class="stack">
+    <div class="pair">
+      <label class="field"><span>Machine</span><select id="nodeMachine" required></select></label>
+      <label class="field"><span>Resource</span><select id="nodeResource"><option value="gpu">GPU</option><option value="cpu">CPU</option></select></label>
+    </div>
+    <label class="field" id="nodeKeyLabel" hidden><span>Machine key (shown once)</span><input id="nodeKey" type="password" readonly autocomplete="off"></label>
+    <div id="nodeKeyActions" class="row" hidden><button type="button" id="nodeCopyKey" data-icon="copy">Copy key</button><button type="button" id="nodeRevealKey" aria-pressed="false">Show key</button></div>
+    <p id="nodeMessage" role="status" class="help"></p>
+    <div class="dialog-actions"><button type="button" data-close>Done</button><button class="pri" type="submit">Make a key</button></div>
+  </form>
+</dialog>
+
+<dialog class="side" id="taskChanges" aria-labelledby="taskChangesTitle">
+  <div class="dialog-head"><h2 id="taskChangesTitle">Coding session</h2><button type="button" class="icon ghost" data-icon="close" data-close aria-label="Close"></button></div>
+  <label class="field"><span>OpenCode session</span><select id="taskChangesSession"></select></label>
+  <div class="row"><button type="button" id="taskSessionOpen" data-icon="external" disabled>Open the session</button></div>
+  <p id="taskChangesStatus" class="help" role="status"></p>
+  <div id="taskChangesEvidence" class="list"></div>
+</dialog>
+
+<script src="/static/ui/ui.js"></script>
+<script src="/static/ui/tasks.js"></script>
+<script>
+"use strict";
+const {el} = ui, {api} = arenaTasks;
+let ownerSignedIn = false, machinesOn = false, tab = "tasks", openTask = null, openChat = null, timer = null, project = null;
+const $ = (id) => document.getElementById(id);
+const say = (text) => ui.notice(text);
+const fail = (error) => ui.notice(error.message, true);
+function problem(id, text) { $(id).textContent = text || ""; $(id).hidden = !text; }
+for (const button of document.querySelectorAll("[data-close]")) button.onclick = () => button.closest("dialog").close();
+function when(t) { return t ? new Date(t * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}) : ""; }
+const ORDER = ["queued", "claimed", "planned", "building", "gating", "review", "done"];
+const STATE = {queued: "Waiting", claimed: "Taken", planned: "Planned", building: "In work", gating: "Being checked",
+  review: "Ready for you", blocked: "Blocked", done: "Done", cancelled: "Cancelled"};
+const LOOK = {review: "setup", blocked: "down", done: "ready", queued: "off", cancelled: "off"};
+const NEXT = {queued: "an agent takes it, or you assign it", claimed: "the agent posts a plan", planned: "the agent starts",
+  building: "the agent hands in its work", gating: "the agent reports the check", review: "you approve it or send it back",
+  blocked: "you unblock it", done: "nothing, it is finished", cancelled: "nothing, it was cancelled"};
+const stateMark = (state) => el("span", {class: "status", "data-state": LOOK[state]}, STATE[state] || state);
+
+const TABS = ["tasks", "chats", "agents", "memory"];
+const {embedded} = arenaTasks;
+const taskIdPattern = /^[a-f0-9]{32}$/;
+let renderRevision = 0;
+
+function route() {
+  say("");
+  const task = new URLSearchParams(location.search).get("task");
+  const want = location.hash.slice(1);
+  tab = task ? "tasks" : TABS.includes(want) ? want : "tasks";
+  openTask = task;
+  openChat = null;
+  arenaTasks.select(tab);
+  if (embedded && window.parent !== window) {
+    window.parent.postMessage({type: "arena-task-route", task: openTask, tab}, location.origin);
+  }
+  render();
+}
+
+function navigate(tabName, task = null) {
+  const url = new URL(location.href);
+  if (task) url.searchParams.set("task", task);
+  else url.searchParams.delete("task");
+  url.hash = task ? "" : tabName;
+  if (url.href !== location.href) history.pushState(null, "", url);
+  route();
+}
+
+window.addEventListener("popstate", route);
+window.addEventListener("hashchange", route);
+
+async function render(background = false) {
+  clearTimeout(timer);
+  const revision = ++renderRevision;
+  try {
+    if (tab === "tasks") {
+      if (openTask && !taskIdPattern.test(openTask)) return missingTask();
+      await (openTask ? renderTask(openTask, revision, background === true) : renderBoard(revision));
+    } else if (tab === "chats") await renderChats();
+    else if (tab === "memory") await renderMemory();
+    else await renderAgents();
+  } catch (e) {
+    if (revision !== renderRevision) return;
+    if (openTask && (e.status === 404 || e.status === 403)) return missingTask();
+    fail(e);
+  }
+  if (revision === renderRevision && (tab === "tasks" || tab === "chats")) timer = setTimeout(() => render(true), 4000);
+}
+
+function missingTask() {
+  const page = ui.empty("This task is unavailable.", el("button", {class: "pri", onclick: () => navigate("tasks")}, "Back to tasks"));
+  page.setAttribute("role", "status");
+  $("view").replaceChildren(page);
+}
+
+async function renderBoard(revision) {
+  const projects = (await api("GET", "/api/loom/projects")).projects;
+  if (revision !== renderRevision) return;
+  if (project !== null && !projects.some(p => p.name === project)) project = null;
+  const tasks = (await api("GET", "/api/loom/tasks" + (project !== null ? "?project=" + encodeURIComponent(project) : ""))).tasks;
+  if (revision !== renderRevision) return;
+  const filters = [{name: null, label: "All projects"}, ...projects.map(p => ({
+    name: p.name,
+    label: (p.name || "No project") + " (" + p.open + ")" + (p.needs_you ? ", " + p.needs_you + " for you" : ""),
+  }))];
+  const chooseProject = (name) => { project = name; render(); };
+  const picker = el("div", {class: "board-tools"},
+    el("div", {class: "row project-buttons", role: "group", "aria-label": "Projects"},
+      filters.map(({name, label}) => el("button", {"aria-pressed": String(project === name),
+        onclick: () => chooseProject(name)}, label))),
+    el("select", {class: "project-picker", "aria-label": "Project filter",
+      onchange: (event) => chooseProject(filters[event.target.selectedIndex].name)},
+      filters.map(({name, label}) => el("option", {selected: project === name}, label))),
+    el("button", {class: "pri", icon: "plus", onclick: () => newTask().catch(fail)}, "New task"));
+  const cols = [
+    ["For you", "needs", t => ["review", "blocked"].includes(t.state)],
+    ["In work", "", t => ["claimed", "planned", "building", "gating"].includes(t.state)],
+    ["Waiting", "", t => t.state === "queued"],
+    ["Done", "", t => ["done", "cancelled"].includes(t.state)],
+  ];
+  tasks.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const board = el("div", {class: "board"}, cols.map(([name, cls, f]) => {
+    let items = tasks.filter(f);
+    const more = name === "Done" && items.length > 10 ? items.length - 10 : 0;
+    if (more) items = items.slice(0, 10);
+    return el("section", {class: "col " + cls + (items.length ? "" : " empty"), "aria-label": name},
+      el("h2", {}, name + " (" + items.length + ")"),
+      items.map(t => el("button", {class: "card", onclick: () => navigate("tasks", t.id)},
+        el("span", {class: "row"}, stateMark(t.state), t.owner ? el("span", {class: "mute small"}, "@" + t.owner + (t.quiet ? ", quiet" : "")) : null),
+        el("b", {}, t.title || "(untitled)"),
+        project === null && t.project ? el("span", {class: "mute small"}, t.project) : null,
+        el("span", {class: "mute small"}, "Next: " + NEXT[t.state]))),
+      more ? el("span", {class: "mute small"}, `+ ${more} older`) : null);
+  }));
+  const noAgents = !tasks.length && !(await api("GET", "/api/loom/agents")).agents.some(a => !a.revoked);
+  if (revision !== renderRevision) return;
+  $("view").replaceChildren(picker, tasks.length ? board : noAgents
+    ? ui.empty("No tasks yet. Add an agent first, so that someone can do them.", el("button", {icon: "plus", onclick: () => navigate("agents")}, "Add an agent"))
+    : ui.empty("No tasks yet. A task has a goal, and an agent works on it."));
+}
+
+async function newTask() {
+  const [agents, projectList, models] = await Promise.all([
+    api("GET", "/api/loom/agents"), api("GET", "/api/loom/projects"), api("GET", "/api/loom/models"),
+  ]);
+  const owners = agents.agents.filter(a => !a.revoked);
+  $("ntOwner").replaceChildren(el("option", {value: ""}, "Nobody yet"), ...owners.map(a => el("option", {value: a.agent}, "@" + a.agent)));
+  $("ntProjects").replaceChildren(...projectList.projects.filter(p => p.name).map(p => el("option", {value: p.name})));
+  const machines = models.reservation_machines || [];
+  $("ntGpu").replaceChildren(el("option", {value: ""}, "None"), ...machines.map(name => el("option", {value: name}, name)));
+  $("ntGpu").disabled = !machines.length;
+  $("ntForm").reset();
+  problem("ntError");
+  if (project) $("ntProject").value = project;
+  $("newTask").showModal();
+  $("ntName").focus();
+}
+$("ntForm").onsubmit = async (event) => {
+  event.preventDefault();
+  problem("ntError");
+  const card = {title: $("ntName").value.trim(), goal: $("ntGoal").value.trim()};
+  if (!card.title || !card.goal) return problem("ntError", "Enter a title and a goal first.");
+  card.worker_budget = {tier: Number($("ntTier").value), steps: $("ntSteps").valueAsNumber,
+    tokens: $("ntTokens").valueAsNumber, seconds: $("ntSeconds").valueAsNumber};
+  if ($("ntGpu").value) card.worker_budget.gpu_machine = $("ntGpu").value;
+  if ($("ntGate").value.trim()) card.gate = {check: $("ntGate").value.trim(), target: ""};
+  if ($("ntOwner").value) card.owner = $("ntOwner").value;
+  if ($("ntProject").value.trim()) card.project = $("ntProject").value.trim();
+  await ui.busy(event.submitter || $("ntForm").querySelector("[type=submit]"), "Creating...", async () => {
+    let room;
+    try {
+      room = await api("POST", "/api/rooms", {settings: {reply_limit: 0}});
+      await api("PUT", `/api/rooms/${room.id}/task`, card);
+      $("newTask").close();
+      navigate("tasks", room.id);
+    } catch (e) {
+      problem("ntError", e.message);
+      if (room) await api("DELETE", "/api/rooms/" + room.id).catch(() => {});
+    }
+  });
+};
+
+async function move(state, note) {
+  const task = openTask;
+  try {
+    if (note) await api("POST", `/api/rooms/${task}/comment`, {content: note});
+    await api("PUT", `/api/rooms/${task}/task`, {state});
+    render();
+  } catch (e) { fail(e); }
+}
+
+function thread(messages) {
+  return messages.filter(m => m.content).map(m => el("article", {class: "msg", "data-kind": m.kind},
+    el("span", {class: "mute small"}, (m.author === "human" ? "You" : "@" + m.author) + ({plan: ", plan", gate: ", check", result: ", result"}[m.kind] || "") + ", " + when(m.created)),
+    el("div", {class: "body"}, m.content)));
+}
+
+function composer(rid, label) {
+  const box = el("textarea", {"aria-label": label, rows: "2", placeholder: label + ". @name reaches an agent"});
+  const send = el("button", {class: "pri", icon: "send", onclick: () => {
+    if (!box.value.trim()) return box.focus();
+    ui.busy(send, "Sending...", async () => {
+      try { await api("POST", `/api/rooms/${rid}/comment`, {content: box.value}); box.value = ""; await render(); } catch (e) { fail(e); }
+    });
+  }}, "Send");
+  box.oninput = () => ui.fit(box);
+  return el("div", {class: "row composer-row"}, box, send);
+}
+
+async function copyTaskLink(task) {
+  const url = new URL("/?task=" + task, location.origin).href;
+  try {
+    await navigator.clipboard.writeText(url);
+    say("Task link copied.");
+  } catch {
+    ui.ask({title: "Copy this link", label: "Link", value: url, action: "Done"});
+  }
+}
+
+function workerStatus(worker) {
+  if (!worker) return null;
+  const labels = {
+    "starting": "Starting worker",
+    "waiting for GPU slot": "Waiting for its turn on the GPU",
+    "waiting for engine": "Waiting for the model to be available",
+    "working": "Worker is running",
+    "stopped by owner": "Worker stopped",
+    "interrupted": "Worker was interrupted",
+    "completed": "Worker finished",
+    "idle": "Worker is idle",
+    "stopped: task needs a next action": "Worker stopped before the task was finished",
+    "stopped: wall-time budget": "Worker stopped: time budget for this run used up",
+    "stopped: task assignment changed": "Worker stopped: the task was reassigned",
+    "stopped: task lifetime budget": "Worker stopped: the task's total budget is used up",
+    "stopped: round budget": "Worker stopped: step budget for this run used up",
+    "stopped: output-token budget": "Worker stopped: output-token budget used up",
+    "stopped: tool-call budget": "Worker stopped: tool-call budget used up",
+    "stopped: output-token budget or missing token telemetry": "Worker stopped: output-token budget used up (or the engine did not report tokens)",
+    "error: its model profile or engine was removed": "The worker's model profile or engine was removed",
+    "error: worker requires a local tqserve or the fleet router": "The worker needs a local tqserve or fleet router",
+  };
+  const note = worker.note;
+  const detail = labels[note] || (note?.startsWith("error:") ? "Worker could not finish the request" :
+    note?.startsWith("stopped:") ? "Worker stopped: " + note.slice(8).trim() : note) || "Worker is idle";
+  return el("div", {class: "worker-status", role: "status"},
+    el("span", {}, detail),
+    !worker.active && worker.exhausted.length ? el("span", {class: "small mute"},
+      "Task budget reached for " + worker.exhausted.map(key => ({steps: "steps", tokens: "output tokens", seconds: "time"})[key]).join(", ")) : null,
+    worker.blocked ? el("span", {class: "small mute"}, "Retry is off until this is fixed: " + (labels[worker.blocked] || worker.blocked)) : null,
+    worker.busy_with ? el("span", {class: "small mute"}, "Retry is off: this worker is busy on another task (" + worker.busy_with.slice(0, 8) + ")") : null);
+}
+
+async function workerAction(task, action) {
+  try {
+    const result = await api("POST", `/api/rooms/${task}/task/${action}`, {});
+    await render();
+    say(result.queued ? "The worker tries again." : result.stopped ? "Worker stopped." : "The worker has already stopped.");
+  } catch (e) { fail(e); }
+}
+
+function localDateInput(epoch) {
+  const date = new Date(epoch * 1000);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+let bookingTask;
+// The machines, or nothing after offering the page that adds the first one.
+async function listMachines() {
+  const {machines} = await api('GET', '/api/ops/bookings');
+  if (machines.length) return machines;
+  if (await ui.confirm({title: 'No machines yet', text: 'Add a machine first. Then you can book it for a task.', action: 'Add a machine', danger: false}))
+    arenaTasks.open('machines');
+}
+async function openBooking(task) {
+  try {
+    const machines = await listMachines();
+    if (!machines) return;
+    bookingTask = task;
+    $('bookingMachine').replaceChildren(...machines.map(name => new Option(name, name)));
+    const start = Math.ceil(Date.now() / 900000) * 900;
+    $('bookingNow').checked = false;
+    $('bookingStarts').disabled = false;
+    $('bookingStartField').hidden = false;
+    $('bookingStarts').value = localDateInput(start);
+    $('bookingEnds').value = localDateInput(start + 3600);
+    problem('bookingMessage');
+    $('machineBooking').showModal();
+  } catch (error) { fail(error); }
+}
+$('bookingNow').onchange = () => {
+  const immediate = $('bookingNow').checked;
+  $('bookingStarts').disabled = immediate;
+  $('bookingStartField').hidden = immediate;
+  const start = immediate ? Date.now() / 1000 : new Date($('bookingStarts').value).getTime() / 1000;
+  if (Number.isFinite(start)) $('bookingEnds').value = localDateInput(start + 3600);
+};
+$('bookingForm').onsubmit = async event => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true;
+  problem('bookingMessage');
+  try {
+    await api('POST', '/api/rooms/' + bookingTask + '/bookings', {
+      machine: $('bookingMachine').value, resource: $('bookingResource').value,
+      starts: $('bookingNow').checked ? null : new Date($('bookingStarts').value).getTime() / 1000,
+      ends: new Date($('bookingEnds').value).getTime() / 1000,
+    });
+    $('machineBooking').close();
+    await render();
+  } catch (error) { problem('bookingMessage', error.message); }
+  finally { button.disabled = false; }
+};
+
+$('nodeRevealKey').onclick = () => {
+  const shown = $('nodeKey').type === 'password';
+  $('nodeKey').type = shown ? 'text' : 'password';
+  $('nodeRevealKey').textContent = shown ? 'Hide key' : 'Show key';
+  $('nodeRevealKey').setAttribute('aria-pressed', String(shown));
+};
+$('nodeCopyKey').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('nodeKey').value);
+    $('nodeMessage').textContent = 'Key copied. Save it in the key file of the program on that machine.';
+  } catch {
+    $('nodeMessage').textContent = 'The browser does not allow copying here. Press Show key, then select and copy it.';
+  }
+};
+$('nodeManager').onclose = () => {
+  $('nodeKey').value = '';
+  $('nodeKeyLabel').hidden = true;
+  $('nodeKeyActions').hidden = true;
+  if ($('nodeKey').type === 'text') $('nodeRevealKey').click();
+};
+async function refreshNodes() {
+  const {nodes} = await api('GET', '/api/ops/nodes');
+  $('nodeList').replaceChildren(...nodes.filter(node => !node.revoked).map(node =>
+    el('div', {class: 'booking'}, el('b', {}, `${node.machine}, ${node.resource.toUpperCase()}`),
+      el('span', {class: 'small mute'}, node.last_seen ? 'Last seen ' + when(node.last_seen) : 'Not connected yet'),
+      el('button', {class: 'danger', onclick: async () => {
+        if (!await ui.confirm({title: 'Remove this key?', text: 'The program on ' + node.machine + ' stops working for tqArena at once.', action: 'Remove'})) return;
+        try {
+          await api('DELETE', '/api/ops/nodes/' + node.id);
+          await refreshNodes();
+        } catch (error) { $('nodeMessage').textContent = error.message; }
+      }}, 'Remove key'))));
+}
+async function openNodes() {
+  try {
+    const machines = await listMachines();
+    if (!machines) return;
+    $('nodeMachine').replaceChildren(...machines.map(name => new Option(name, name)));
+    $('nodeMessage').textContent = 'Start the program on that machine with this key. The steps are in docs/ops-slots.md.';
+    await refreshNodes();
+    $('nodeManager').showModal();
+    $('nodeMachine').focus();
+  } catch (error) { fail(error); }
+}
+$('nodeForm').onsubmit = async event => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true;
+  $('nodeMessage').className = 'help';
+  try {
+    const {key} = await api('POST', '/api/ops/nodes', {machine: $('nodeMachine').value, resource: $('nodeResource').value});
+    $('nodeKey').value = key;
+    if ($('nodeKey').type === 'text') $('nodeRevealKey').click();
+    $('nodeKeyLabel').hidden = false;
+    $('nodeKeyActions').hidden = false;
+    $('nodeMessage').textContent = 'Copy this key into the key file of the program on that machine.';
+    await refreshNodes();
+  } catch (error) { $('nodeMessage').textContent = error.message; $('nodeMessage').className = 'field-error'; }
+  finally { button.disabled = false; }
+};
+
+function taskBookings(card) {
+  if (!card.can_book && !card.bookings?.length) return null;
+  const bookings = card.bookings || [];
+  return el('section', {class: 'list', 'aria-label': 'Machine bookings'},
+    el('b', {}, 'Machine bookings'),
+    bookings.map(booking => el('article', {class: 'booking'},
+      el('b', {}, `${booking.machine}, ${booking.resource.toUpperCase()}`),
+      el('span', {}, `${when(booking.starts)} to ${when(booking.ends)}`),
+      el('span', {class: 'small mute'}, `${BOOKING_STATE[booking.state] || booking.state}${booking.claim_id ? ', claim #' + booking.claim_id : ''}`),
+      card.can_book && ['booked', 'running', 'lease lost'].includes(booking.state) ? el('button', {onclick: async () => {
+        if (!await ui.confirm({title: 'Cancel this booking?', text: 'The machine is free again for others.', action: 'Cancel booking'})) return;
+        try {
+          await api('DELETE', `/api/rooms/${card.id}/bookings/${booking.id}`);
+          await render();
+        } catch (error) { fail(error); }
+      }}, 'Cancel booking') : null)),
+    card.can_book ? el('div', {class: 'row'},
+      el('button', {onclick: openNodes}, 'Machine programs'),
+      el('a', {class: 'button ghost', href: arenaTasks.address('calendar', card.id)}, 'Calendar')) : null);
+}
+
+const BOOKING_STATE = {booked: 'Reserved', running: 'In use', stopping: 'Stopping', completed: 'Finished', failed: 'Failed', stopped: 'Stopped',
+  expired: 'Time is over', cancelled: 'Cancelled', 'lease lost': 'Connection lost'};
+const BOOKING_ACTIVITY = {
+  scheduled: "Waiting for the booked time",
+  needs_node: "The machine has no key yet",
+  node_offline: "Waiting for the machine to connect",
+  waiting_for_claim: "Waiting for the machine to be free",
+  task_paused: "Waiting for the task to go on",
+  leased: "The machine is working",
+  stopping: "The machine is stopping",
+  "lease lost": "Lost the connection to the machine",
+  completed: "The machine has finished",
+  failed: "The run on the machine failed",
+  stopped: "The run on the machine was stopped",
+  cancelled: "Booking cancelled",
+  expired: "The booked time is over",
+};
+
+function fillActivity(panel, card) {
+  const booking = card.booking_activity;
+  const worker = workerStatus(card.worker);
+  const state = ({queued: "Waiting for an agent", blocked: "Blocked", review: "Ready for you",
+    done: "Done", cancelled: "Cancelled"})[card.state];
+  const status = state && card.state !== "queued" ? state
+    : booking ? BOOKING_ACTIVITY[booking.status] : worker?.firstChild.textContent || state || "Assigned";
+  const line = [status, booking && `${booking.machine}, ${booking.resource.toUpperCase()}`].filter(Boolean).join(". ");
+  const summary = panel.querySelector("[role=status]");
+  if (summary.textContent !== line) summary.textContent = line;
+  const history = (card.history || []).slice(-12).reverse();
+  panel.querySelector(".task-activity-body").replaceChildren(...[
+    booking && el("dl", {},
+      el("dt", {}, "Machine"), el("dd", {}, booking.machine),
+      el("dt", {}, "Time"), el("dd", {}, `${when(booking.starts)} to ${when(booking.ends)}`),
+      el("dt", {}, "Last seen"), el("dd", {}, booking.node_last_seen ? when(booking.node_last_seen) : "Never"),
+      booking.claim_id ? [el("dt", {}, "Claim"), el("dd", {}, "#" + booking.claim_id)] : null),
+    booking && state && card.state !== "queued" ? el("p", {class: "small mute"}, BOOKING_ACTIVITY[booking.status]) : null,
+    !booking && worker,
+    card.gate_report ? el("p", {class: "small"}, card.gate_report.passed ? "Check passed" : "Check failed") : null,
+    history.length ? el("ol", {class: "small", "aria-label": "Recent activity"}, history.map(event =>
+      el("li", {}, el("span", {class: "mute"}, when(event.t) + ", " + event.by + ": "), event.note))) : null,
+  ].filter(Boolean));
+}
+
+function renderChanges(data) {
+  const status = $("taskChangesStatus");
+  status.textContent = !data.session_id ? "No session linked yet. Choose the one that works on this task."
+    : data.changes === null ? "Its changes are not shared. Turn on sharing of changes in OpenCode."
+    : [data.connected ? "Latest state" : "Last state before it disconnected", when(data.updated)].filter(Boolean).join(", ");
+  const gate = data.gate_report;
+  $("taskChangesEvidence").replaceChildren(...[
+    el("dl", {},
+      el("dt", {}, "Commit"), el("dd", {}, data.commit || "None yet"),
+      el("dt", {}, "Check"), el("dd", {}, gate ? (gate.passed ? "Passed. " : "Failed. ") + gate.summary : "No report yet")),
+    gate?.numbers && Object.keys(gate.numbers).length
+      ? el("details", {class: "fold"}, el("summary", {}, "Measurements"), el("pre", {}, JSON.stringify(gate.numbers, null, 2))) : null,
+    ...(data.changes || []).map(file => el("details", {class: "fold"}, el("summary", {}, file.path), el("pre", {}, file.patch))),
+    data.changes && !data.changes.length ? el("p", {class: "help"}, "No changes to read.") : null].filter(Boolean));
+}
+
+let changesRevision = 0;
+async function openChanges(task) {
+  const dialog = $("taskChanges");
+  const select = $("taskChangesSession");
+  const open = $("taskSessionOpen");
+  const endpoint = `/api/rooms/${task}/task/changes`;
+  const revision = ++changesRevision;
+  const current = () => revision === changesRevision && dialog.open;
+  select.disabled = true;
+  select.onchange = null;
+  open.disabled = true;
+  open.onclick = null;
+  $("taskChangesEvidence").replaceChildren();
+  $("taskChangesStatus").textContent = "Loading...";
+  dialog.showModal();
+  try {
+    const [data, {sessions}] = await Promise.all([api("GET", endpoint), api("GET", "/api/client-sessions")]);
+    if (!current()) return;
+    const options = sessions.map(row => new Option((row.title || "Session without a name") + (row.connected ? "" : " (disconnected)"), row.id));
+    if (data.session_id && !sessions.some(row => row.id === data.session_id)) {
+      options.push(new Option(data.session_title || "Session that is gone", data.session_id));
+    }
+    select.replaceChildren(new Option("No linked session", ""), ...options);
+    select.value = data.session_id || "";
+    select.disabled = false;
+    renderChanges(data);
+    open.disabled = !data.session_id;
+    open.onclick = () => {
+      const session = select.value;
+      dialog.close();
+      if (embedded && window.parent !== window) {
+        window.parent.postMessage({type: "arena-task-client", session}, location.origin);
+      } else {
+        const target = new URL("/", location.origin);
+        target.searchParams.set("task", task);
+        target.searchParams.set("client_session", session);
+        location.assign(target);
+      }
+    };
+    select.onchange = async () => {
+      const previous = data.session_id || "";
+      select.disabled = true;
+      open.disabled = true;
+      try {
+        Object.assign(data, await api("PUT", endpoint, {session_id: select.value || null}));
+        if (!current()) return;
+        renderChanges(data);
+      } catch (e) {
+        if (current()) {
+          select.value = previous;
+          $("taskChangesStatus").textContent = e.message;
+        }
+      } finally {
+        if (current()) {
+          select.disabled = false;
+          open.disabled = !data.session_id;
+        }
+      }
+    };
+  } catch (e) {
+    if (current()) $("taskChangesStatus").textContent = e.message;
+  }
+}
+async function renderTask(task, revision, background) {
+  const view = $("view");
+  const [card, room, agents] = await Promise.all([api("GET", `/api/rooms/${task}/task`), api("GET", `/api/rooms/${task}`), api("GET", "/api/loom/agents")]);
+  if (revision !== renderRevision) return;
+  const previous = view.dataset.task === task ? view.querySelector(".task-activity") : null;
+  if (previous && background && ($("taskChanges").open || document.activeElement?.tagName === "TEXTAREA" || previous.contains(document.activeElement))) {
+    fillActivity(previous, card);
+    return;
+  }
+  const comment = previous && view.querySelector("textarea[aria-label=Comment]");
+  view.dataset.task = task;
+  const activity = el("details", {class: "task-activity", open: !!previous?.open},
+    el("summary", {}, el("b", {}, "Activity"), el("span", {role: "status"})),
+    el("div", {class: "task-activity-body"}));
+  fillActivity(activity, card);
+  const reply = composer(task, "Comment");
+  if (comment) reply.querySelector("textarea").value = comment.value;
+  const hasWorker = agents.agents.some(a => !a.revoked && a.runtime === "model");
+  const idx = ORDER.indexOf(card.state);
+  const quiet = card.owner && !["done", "cancelled"].includes(card.state) && (card.lease_until || 0) < Date.now() / 1000;
+  const usage = card.worker_usage;
+  const limits = card.worker_budget;
+  const usageLine = usage && limits && Object.keys(usage).length
+    ? el("div", {class: "small mute"}, `Used so far${card.worker?.active ? " (with what is reserved)" : ""}: ${usage.steps || 0} of ${limits.steps} steps, ${usage.tokens || 0} of ${limits.tokens} tokens, ${Math.floor(usage.seconds || 0)} of ${limits.seconds} s`)
+    : null;
+  const needs = [];
+  if (card.state === "review") {
+    needs.push(card.gate_report ? `The check ${card.gate_report.passed ? "passed" : "failed"}` : "Nobody has reported the check yet");
+    for (const c of card.claims || []) if (!c.released) needs.push(`${c.machine || "A machine"} is still reserved`);
+  }
+  const side = el("aside", {class: "side", "aria-label": "Task card"},
+    el("div", {}, el("div", {class: "steps", role: "img", "aria-label": `Step ${idx + 1} of 7`}, ORDER.map((s, i) => el("i", {class: i < idx ? "on" : i === idx ? "cur" : "", title: STATE[s]}))),
+      el("span", {class: "mute small"}, `${STATE[card.state]}${quiet ? ". @" + card.owner + " went quiet" : ""}`)),
+    usageLine,
+    card.worker?.exhausted?.length && !card.worker.active && !["done", "cancelled"].includes(card.state)
+      ? el("p", {class: "help"}, "The worker has used up what this task allows. Read what it has written, then cancel this task or make a new one with a smaller goal.") : null,
+    taskBookings(card),
+    ["review", "blocked"].includes(card.state) ? el("section", {class: "next"},
+      el("h3", {}, "Your turn"),
+      el("span", {}, card.state === "review" ? "Approve it, or send it back with a note." : "Unblock it when the reason is cleared."),
+      needs.length ? el("ul", {class: "small", style: "margin:0;padding-left:18px"}, needs.map(n => el("li", {}, n))) : null,
+      card.state === "review" ? el("div", {class: "row"},
+        el("button", {class: "pri", onclick: () => move("done")}, "Approve"),
+        el("button", {onclick: async () => {
+          const note = await ui.ask({title: "Send it back", label: "What should change", action: "Send back"});
+          if (note) move("building", "Sent back: " + note);
+        }}, "Send back"))
+        : el("button", {onclick: () => move(card.blocked_from || "queued")}, "Unblock"))
+      : el("span", {class: "mute small"}, "Next: " + NEXT[card.state]),
+    el("dl", {},
+      el("dt", {}, "Goal"), el("dd", {}, card.goal || "None"),
+      el("dt", {}, "Check"), el("dd", {}, card.gate ? [card.gate.check, card.gate.target].filter(Boolean).join(", ") : "None"),
+      el("dt", {}, "Agent"), el("dd", {}, card.owner ? "@" + card.owner : "Nobody yet"),
+      card.needs && card.needs.machine ? [el("dt", {}, "Needs"), el("dd", {}, [card.needs.resource, "on", card.needs.machine, card.needs.hours ? `for ${card.needs.hours} h` : ""].filter(Boolean).join(" "))] : null,
+      el("dt", {}, "Branch"), el("dd", {}, card.branch || "None"),
+      el("dt", {}, "Commit"), el("dd", {}, card.commit || "None"),
+      card.result ? [el("dt", {}, "Result"), el("dd", {}, card.result)] : null),
+    !["done", "cancelled"].includes(card.state) ? el("div", {class: "row"},
+      card.state === "queued" && !card.owner ? (hasWorker ? el("button", {icon: "play", onclick: async () => {
+        try {
+          await api("POST", `/api/rooms/${card.id}/task/dispatch`, {});
+          await render();
+        } catch (e) { fail(e); }
+      }}, "Give it to a free worker") : el("button", {icon: "plus", onclick: () => navigate("agents")}, "Add an agent")) : null,
+      card.worker?.active ? el("button", {class: "danger", icon: "stop", onclick: () => workerAction(card.id, "stop")}, "Stop worker") : null,
+      card.worker?.can_retry ? el("button", {class: "pri", icon: "retry", onclick: () => workerAction(card.id, "retry")}, "Try again") : null,
+      card.state !== "blocked" ? el("button", {onclick: async () => {
+        const note = await ui.ask({title: "Block this task", label: "What blocks it", action: "Block", help: "It waits until you unblock it."});
+        if (note) move("blocked", "Blocked: " + note);
+      }}, "Block") : null,
+      el("button", {class: "danger", onclick: async () => {
+        const note = await ui.ask({title: "Cancel this task", label: "Why you cancel it", action: "Cancel task"});
+        if (note) move("cancelled", "Cancelled: " + note);
+      }}, "Cancel task")) : null);
+  $("view").replaceChildren(
+    el("div", {class: "row task-head"}, el("button", {class: "ghost", icon: "back", onclick: () => navigate("tasks")}, "All tasks"),
+      el("h1", {}, card.title || "(untitled)"), stateMark(card.state),
+      el("span", {class: "sp"}),
+      ownerSignedIn ? el("button", {icon: "code", onclick: () => openChanges(task)}, "Coding session") : null,
+      card.can_book && ['queued', 'claimed', 'planned', 'building', 'gating'].includes(card.state)
+        && !card.bookings?.some(b => ['booked', 'running', 'lease lost'].includes(b.state))
+        ? el('button', {class: 'pri', onclick: () => openBooking(task)}, 'Book a machine') : null,
+      el("button", {icon: "link", onclick: () => copyTaskLink(task)}, "Copy link")),
+    activity,
+    el("div", {class: "split"}, el("div", {class: "thread"}, thread(room.messages), reply), side));
+}
+
+const drafts = {};
+async function renderChats() {
+  const before = $("view").querySelector(".thread[data-agent] textarea");
+  if (before) drafts[before.closest(".thread").dataset.agent] = before.value;
+  if (before && document.activeElement === before && before.closest(".thread").dataset.agent === openChat) return;
+  const chats = (await api("GET", "/api/loom/chats")).chats;
+  if (tab !== "chats") return;
+  if (!chats.length) {
+    return $("view").replaceChildren(ui.empty("No agents yet. Add one, then you can write to it here.",
+      el("button", {class: "pri", icon: "plus", onclick: () => navigate("agents")}, "Add an agent")));
+  }
+  const agent = openChat;
+  let pane = el("div", {class: "thread"}, el("p", {class: "mute"}, "Choose an agent. Models of yours answer on their own; other agents answer when their program checks for messages."));
+  if (agent) {
+    const rid = (await api("POST", `/api/loom/chats/${agent}`, {})).room;
+    const room = await api("GET", `/api/rooms/${rid}`);
+    if (tab !== "chats" || agent !== openChat) return;
+    const reply = composer(rid, "Message to @" + agent);
+    reply.querySelector("textarea").value = drafts[agent] || "";
+    pane = el("section", {class: "thread", "data-agent": agent, "aria-label": "Chat with " + agent}, el("h2", {}, "@" + agent), ...thread(room.messages), reply);
+  }
+  const list = el("nav", {class: "chatlist", "aria-label": "Agent chats"}, chats.map(c => el("button", {
+    "aria-current": String(agent === c.agent), onclick: () => { openChat = c.agent; render(); }},
+    el("b", {}, "@" + c.agent), el("span", {class: "mute small"}, c.last ? (c.last.author === "human" ? "You: " : "") + c.last.content.slice(0, 60) : "No messages yet"))));
+  $("view").replaceChildren(el("div", {class: "chats"}, list, pane));
+}
+
+const RUNTIME_LABEL = {model: "Local model", claude_code: "Claude Code", codex: "Codex", opencode: "OpenCode", hermes: "Hermes", kiro: "Kiro", rest: "Other program"};
+const RUNTIME_NOTE = {model: "One of your own models does the tasks", claude_code: "Anthropic's coding agent", codex: "OpenAI's coding agent", opencode: "Open-source coding agent",
+  hermes: "Hermes agent", kiro: "Kiro CLI", rest: "Anything that can call a web address"};
+const RUNTIME_BASE = {model: "local", claude_code: "claude", codex: "codex", opencode: "opencode", hermes: "hermes", kiro: "kiro", rest: "agent"};
+const NAME_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+let wizard = null;  // {runtime, name, created, line, local, done}
+let waitTimer = null;
+
+function ago(t) {
+  if (!t) return null;
+  const s = Date.now() / 1000 - t;
+  return s < 120 ? "now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : when(t);
+}
+function suggestName(runtime, taken) {
+  const base = RUNTIME_BASE[runtime] || "agent";
+  if (!taken.has(base)) return base;
+  for (let i = 2; ; i++) if (!taken.has(base + "-" + i)) return base + "-" + i;
+}
+function nameProblem(name, taken) {
+  if (!name) return "Give the agent a name.";
+  if (!NAME_RE.test(name)) return "Lower-case letters, digits, - and _ only (start with a letter or digit, up to 40).";
+  if (taken.has(name)) return `@${name} already exists. Take another name, or choose New connect line in its menu.`;
+  return "";
+}
+
+function memoryBox(m) {
+  let pick = m.provider;
+  const input = (value, placeholder, props = {}) => { const node = el("input", {placeholder, autocomplete: "off", ...props}); node.value = value || ""; return node; };
+  const url = input(m.url, "http://hindsight-host:18888");
+  const key = input(m.key_file, "~/.config/hindsight/key");
+  const token = input("", m.vault_key_configured ? "Saved. Type to replace it" : "Optional", {type: "password", autocomplete: "new-password"});
+  const sync = el("input", {type: "checkbox", checked: Boolean(m.project_sync)});
+  const embedEngine = input(m.embedding_engine_id, ""), embedModel = input(m.embedding_model, "");
+  const fields = el("div", {class: "stack"}, ui.field("Hindsight server", url), ui.field("Key", token, "Kept in the locked store of tqArena."),
+    ui.field("Or a key file on the tqArena computer", key), el("label", {class: "check"}, sync, "Also send decisions from project chats"));
+  const choices = el("div", {class: "segments", role: "radiogroup", "aria-label": "Where memory is kept"});
+  const draw = () => {
+    choices.replaceChildren(...["builtin", "hindsight", "none"].map(v => el("button", {role: "radio", "aria-checked": String(pick === v),
+      onclick: () => { pick = v; draw(); }}, {hindsight: "Hindsight", builtin: "In tqArena", none: "Off"}[v])));
+    fields.hidden = pick !== "hindsight";
+  };
+  draw();
+  const [look, text] = m.active === "hindsight" ? (m.healthy ? ["ready", "Connected"] : ["down", "Hindsight does not answer"]) :
+    m.active === "builtin" ? ["ready", "Kept in tqArena"] : ["off", "Off"];
+  const error = el("p", {class: "field-error", role: "alert", icon: "warn", hidden: true});
+  const save = el("button", {class: "pri", onclick: () => ui.busy(save, "Saving...", async () => {
+    error.hidden = true;
+    try {
+      await api("PUT", "/api/loom/memory", {provider: pick, url: url.value.trim(), key_file: key.value.trim(), project_sync: sync.checked, embedding_engine_id: embedEngine.value.trim(), embedding_model: embedModel.value.trim(), ...(token.value ? {vault_key: token.value} : {})});
+      await renderMemory();
+      say("Memory saved.");
+    } catch (e) { error.textContent = e.message; error.hidden = false; }
+  })}, "Save");
+  return el("section", {class: "side", "aria-label": "Memory"},
+    el("div", {class: "card-head"}, el("h2", {}, "Where memory is kept"), el("span", {class: "status", "data-state": look}, text)),
+    choices, fields, el("details", {class: "fold"}, el("summary", {}, "Search by meaning"),
+      el("div", {class: "stack"}, el("p", {class: "help"}, "A connection with an embedding model finds related notes, not only the same words."),
+        ui.field("Connection ID", embedEngine), ui.field("Model", embedModel))),
+    error, el("div", {}, save));
+}
+
+function connectWizard(local, taken, models) {
+  const w = wizard;
+  const box = el("section", {class: "wizard", "aria-label": "Connect an agent"});
+  const head = el("div", {class: "row"}, el("h2", {}, w.created ? (w.model ? `Added @${w.created.agent}` : `Connect @${w.created.agent}`) : "Add an agent"), el("span", {class: "sp"}),
+    ui.iconButton("close", "Close", () => { wizard = null; clearTimeout(waitTimer); renderAgents(); }));
+  if (!w.created) {
+    const installed = Object.fromEntries(local.map(r => [r.runtime, r]));
+    installed.model = {installed: models.profiles.length > 0, one_click: false};
+    const noProfiles = !models.profiles.length;
+    if (noProfiles && w.runtime === "model") w.runtime = "rest";
+    const tiles = el("div", {class: "tiles", role: "radiogroup", "aria-label": "Which agent"}, Object.keys(RUNTIME_LABEL).map(rt => el("button", {
+      class: "tile", role: "radio", "aria-checked": String(w.runtime === rt), disabled: rt === "model" && noProfiles,
+      onclick: () => { if (!w.nameEdited) w.name = suggestName(rt, taken); w.runtime = rt; renderAgents(); }},
+      el("b", {}, RUNTIME_LABEL[rt]), el("span", {class: "mute small"}, RUNTIME_NOTE[rt]),
+      rt === "model" ? (noProfiles ? el("span", {class: "status", "data-state": "setup"}, "No profile yet") :
+        el("span", {class: "status", "data-state": "ready"}, models.profiles.length + (models.profiles.length === 1 ? " profile" : " profiles"))) :
+      installed[rt] && installed[rt].installed && rt !== "rest" ? el("span", {class: "status", "data-state": "ready"}, "On this computer") : null)));
+    if (w.runtime === "model" && !w.profile && models.profiles.length) w.profile = models.profiles[0].id;
+    const profiles = w.runtime === "model" ? el("div", {class: "tiles", role: "radiogroup", "aria-label": "Which model"}, models.profiles.map(p => el("button", {
+      class: "tile", role: "radio", "aria-checked": String(w.profile === p.id), onclick: () => { w.profile = p.id; renderAgents(); }},
+      el("b", {}, p.name), el("span", {class: "mute small"}, [p.engine, p.model].filter(Boolean).join(", "))))) : null;
+    const name = el("input", {"aria-label": "Agent name", value: w.name, maxlength: "40", autocomplete: "off", spellcheck: "false"});
+    const err = el("p", {class: "field-error", role: "alert", icon: "warn", hidden: true});
+    const hint = el("span", {class: "mute small"}, "People and agents call it @" + (w.name || "name"));
+    const local1 = installed[w.runtime] && installed[w.runtime].one_click;
+    const isModel = w.runtime === "model";
+    const go = el("button", {class: "pri"}, isModel ? "Create agent" : local1 ? "Connect on this computer" : "Create connect line");
+    const other = local1 && !isModel ? el("button", {}, "Connect on another computer") : null;
+    const check = () => { const p = nameProblem(name.value.trim(), taken) || (isModel && !w.profile ? "Choose a model profile first." : ""); err.textContent = p; err.hidden = !p; go.disabled = !!p; if (other) other.disabled = !!p; return !p; };
+    name.oninput = () => { name.value = name.value.toLowerCase().replace(/\s+/g, "-"); w.name = name.value; w.nameEdited = true; hint.textContent = "People and agents call it @" + (w.name || "name"); check(); };
+    const create = async (asLocal) => {
+      if (!check()) return;
+      go.disabled = true; if (other) other.disabled = true;
+      try {
+        if (isModel) {
+          const res = await api("POST", "/api/loom/agents", {name: w.name, runtime: "model", profile_id: w.profile});
+          w.created = res; w.model = (models.profiles.find(p => p.id === w.profile) || {}).name; w.done = true;
+        } else if (asLocal) {
+          const res = await api("POST", "/api/loom/local-agents/connect", {runtime: w.runtime, name: w.name});
+          w.created = res; w.local = res.connected;
+        } else {
+          const res = await api("POST", "/api/loom/agents", {name: w.name, runtime: RUNTIME_LABEL[w.runtime]});
+          w.created = res; w.line = res.connect[w.runtime].replaceAll("ARENA_URL", location.origin);
+        }
+        renderAgents();
+      } catch (e) { go.disabled = false; if (other) other.disabled = false; err.textContent = e.message; err.hidden = false; }
+    };
+    go.onclick = () => create(local1 && !isModel); if (other) other.onclick = () => create(false);
+    setTimeout(check);
+    box.append(...[head,
+      el("div", {class: "step"}, el("span", {class: "num"}, "1"), el("div", {class: "list", style: "flex:1;min-width:0"}, el("b", {}, "Which agent?"), tiles,
+        noProfiles ? el("p", {class: "help"}, "To use a local model, connect it and save a model profile first. ",
+          el("a", {href: "/?view=settings&section=profiles", target: "_top"}, "Open model profiles")) : null)),
+      profiles ? el("div", {class: "step"}, el("span", {class: "num"}, "2"), el("div", {class: "list", style: "flex:1;min-width:0"}, el("b", {}, "Which model?"),
+        profiles, el("p", {class: "help"}, "Your own chats go first. It can use its tasks and messages, and what a task allows."))) : null,
+      el("div", {class: "step"}, el("span", {class: "num"}, profiles ? "3" : "2"), el("div", {class: "list", style: "flex:1;min-width:0"}, el("b", {}, "Name it"), hint, name, err)),
+      local1 && !isModel ? el("p", {class: "help"}, "On this computer, tqArena adds itself to the settings of Claude Code (the file ~/.claude.json) with the name \"loom-\" and the name above. To undo it later, run: claude mcp remove --scope user loom-NAME") : null,
+      el("div", {class: "row"}, go, other)].filter(Boolean));
+    return box;
+  }
+  const connected = w.done;
+  const status = el("p", {class: "status", role: "status", "data-state": connected ? "ready" : "setup"},
+    connected ? `@${w.created.agent} is connected` : `Waiting for @${w.created.agent} to connect...`);
+  if (w.model) {
+    box.append(head, el("p", {}, `@${w.created.agent} runs on ${w.model}. Write to it in Chats, or name it with @ in a task. It answers on its own.`),
+      el("p", {class: "status", role: "status", "data-state": "ready"}, `@${w.created.agent} is ready`));
+  } else if (w.local) {
+    box.append(head, el("p", {}, `Added to Claude Code on this computer as "${w.local}". Open a new Claude Code session and ask it to check its tqArena inbox. This page shows when it has connected.`), status);
+  } else if (!w.line) {
+    box.append(head, el("p", {class: "field-error", icon: "warn"}, `@${w.created.agent} has no connect line yet. Choose New connect line in its menu.`));
+  } else {
+    const copy = el("button", {class: "pri", icon: "copy", onclick: async () => { try { await navigator.clipboard.writeText(w.line); copy.textContent = "Copied"; } catch (e) { fail(new Error("The browser does not allow copying here. Select the line and copy it.")); } }}, "Copy");
+    box.append(head,
+      el("div", {class: "step"}, el("span", {class: "num"}, "3"), el("div", {class: "list", style: "flex:1;min-width:0"},
+        el("b", {}, `Run this where ${RUNTIME_LABEL[w.runtime]} is installed`),
+        el("div", {class: "code"}, el("pre", {}, w.line), copy),
+        el("span", {class: "mute small"}, "It holds the key of this agent and is shown only now. Lost it? Choose New connect line in its menu."))),
+      status);
+  }
+  if (connected) box.append(el("div", {}, el("button", {class: "pri", onclick: () => { wizard = null; renderAgents(); }}, "Done")));
+  return box;
+}
+
+function highlightMemoryResult(text, matches) {
+  const result = el("article", {class: "memory-result"});
+  let offset = 0;
+  for (const match of text.matchAll(matches)) {
+    result.append(text.slice(offset, match.index), el("mark", {}, match[0]));
+    offset = match.index + match[0].length;
+  }
+  result.append(text.slice(offset));
+  return result;
+}
+
+async function renderMemory() {
+  const mem = await api("GET", "/api/loom/memory");
+  const q = el("input", {"aria-label": "Search memory", placeholder: "For example: what did we decide about the menu?"});
+  const out = el("div", {class: "list"});
+  let searchId = 0;
+  const search = async () => {
+    const query = q.value.trim();
+    if (!query) return;
+    const id = ++searchId;
+    out.replaceChildren(el("span", {class: "mute small", role: "status"}, "Searching..."));
+    try {
+      const r = await api("GET", "/api/loom/memory/search?q=" + encodeURIComponent(query));
+      if (id !== searchId) return;
+      const words = query.match(/[\p{L}\p{N}_][\p{L}\p{M}\p{N}_+#-]*/gu) || [];
+      const terms = [...new Set([query, ...words])].map(term => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      const wordChar = "[\\p{L}\\p{M}\\p{N}_]";
+      const matches = new RegExp(`(?<!${wordChar})(?:${terms.join("|")})(?!${wordChar})`, "giu");
+      const results = r.results.map(x => {
+        const result = highlightMemoryResult(String(x.text ?? ""), matches);
+        result.prepend(el("span", {class:"memory-result-kind"}, result.querySelector("mark") ? "Text match" : "Related result"));
+        return result;
+      });
+      out.replaceChildren(...(results.length ? results : [el("span", {class: "mute"}, "Nothing found.")]));
+    } catch (e) {
+      if (id === searchId) out.replaceChildren(el("p", {class: "field-error", role: "alert", icon: "warn"}, e.message));
+    }
+  };
+  q.onkeydown = (e) => { if (e.key === "Enter") search(); };
+  $("view").replaceChildren(el("div", {class: "split"},
+    el("div", {class: "thread"},
+      el("h2", {}, "Task memory"),
+      el("p", {class: "help"}, "Every finished task is remembered. Agents search it, and so can you."),
+      el("div", {class: "row composer-row"}, q, el("button", {class: "pri", icon: "search", onclick: search}, "Search")), out),
+    memoryBox(mem)));
+}
+
+async function renderAgents() {
+  clearTimeout(waitTimer);
+  const [agents, local, models] = await Promise.all([api("GET", "/api/loom/agents").then(r => r.agents), api("GET", "/api/loom/local-agents").then(r => r.agents), api("GET", "/api/loom/models")]);
+  const profileName = Object.fromEntries(models.profiles.map(p => [p.id, p.name]));
+  const active = agents.filter(a => !a.revoked), removed = agents.filter(a => a.revoked && !active.some(b => b.agent === a.agent));
+  const taken = new Set(active.map(a => a.agent));
+  if (wizard && wizard.created && !wizard.model) {
+    const me = active.find(a => a.agent === wizard.created.agent);
+    wizard.done = !!(me && me.last_seen);
+    if (!wizard.done) waitTimer = setTimeout(() => { if (tab === "agents" && wizard) renderAgents(); }, 2000);
+  }
+  const rows = active.map(a => {
+    const seen = ago(a.last_seen), isModel = a.runtime === "model", note = (models.status[a.agent] || {}).note || "idle";
+    const [look, text] = isModel ? (note.startsWith("error") ? ["down", "Has a problem"] : note === "working" ? ["ready", "Working"] : ["ready", "Ready"])
+      : seen === "now" ? ["ready", "Connected"] : seen ? ["off", "Seen " + seen] : ["setup", "Never connected"];
+    const more = ui.iconButton("more", "More for " + a.agent);
+    ui.menu(more, () => [
+      isModel ? {label: "Stop its work", icon: "stop", run: async () => {
+        try {
+          const result = await api("POST", `/api/loom/models/${encodeURIComponent(a.agent)}/stop`, {});
+          await renderAgents();
+          say(result.stopped ? "Worker stopped." : "It had nothing to do.");
+        } catch (e) { fail(e); }
+      }} : {label: "New connect line", help: "The old one stops working", icon: "link", run: async () => {
+        try {
+          const res = await api("POST", `/api/loom/agents/${a.id}/reconnect`, {});
+          const rt = Object.keys(RUNTIME_LABEL).find(k => RUNTIME_LABEL[k] === a.runtime) || "claude_code";
+          wizard = {runtime: rt, name: a.agent, created: res, line: res.connect[rt].replaceAll("ARENA_URL", location.origin)};
+          renderAgents();
+        } catch (e) { fail(e); }
+      }}, "line",
+      {label: "Remove", icon: "trash", danger: true, run: async () => {
+        if (!await ui.confirm({title: `Remove @${a.agent}?`, text: "Its key stops working at once. Its tasks and messages stay.", action: "Remove"})) return;
+        try { await api("DELETE", `/api/loom/agents/${a.id}`); renderAgents(); } catch (e) { fail(e); }
+      }}], {align: "end"});
+    return el("div", {class: "agent"},
+      el("span", {class: "avatar", "aria-hidden": "true"}, a.agent[0].toUpperCase()),
+      el("div", {class: "who"},
+        el("b", {}, "@" + a.agent),
+        el("span", {class: "mute small"}, [isModel ? "Your model, " + (profileName[a.profile_id] || "profile is missing") : a.runtime || "Agent", a.rooms === "*" ? null : "only in " + a.rooms.length + " tasks"].filter(Boolean).join(", "))),
+      el("span", {class: "status", "data-state": look, title: isModel && note !== "idle" ? note : undefined}, text),
+      el("button", {icon: "chat", onclick: () => { navigate("chats"); openChat = a.agent; }}, "Chat"), more);
+  });
+  const add = () => { const rt = models.profiles.length ? "model" : (local.find(r => r.one_click) || {runtime: "claude_code"}).runtime; wizard = {runtime: rt, name: suggestName(rt, taken)}; renderAgents(); };
+  const main = el("div", {class: "thread narrow"},
+    wizard ? connectWizard(local, taken, models) : el("div", {class: "section-head"}, el("div", {}, el("h2", {}, "Agents"),
+      el("p", {class: "help"}, "They take tasks and answer in chats. They never see your passwords or keys.")),
+      el("button", {class: "pri", icon: "plus", onclick: add}, "Add an agent")),
+    active.length ? el("div", {class: "list"}, rows) : wizard ? null : ui.empty("No agents yet."),
+    removed.length ? el("details", {class: "fold"}, el("summary", {}, `Removed (${removed.length})`), el("div", {class: "list"}, removed.map(a => el("span", {class: "mute small"}, "@" + a.agent)))) : null);
+  if (document.activeElement && document.activeElement.getAttribute("aria-label") === "Agent name" && wizard && !wizard.created) return;  // keep focus while typing
+  $("view").replaceChildren(main);
+}
+
+(async () => {
+  try {
+    const s = await arenaTasks.ready;
+    if (s.configured && !s.authenticated) {
+      const task = new URLSearchParams(location.search).get("task");
+      (window.top || window).location.href = taskIdPattern.test(task || "") ? "/?task=" + task : "/#loom";
+      return;
+    }
+    ownerSignedIn = Boolean(s.configured && s.authenticated && s.role === "owner");
+    machinesOn = (await api("GET", "/api/loom/projects")).machines;
+  } catch (e) { fail(e); }
+  arenaTasks.header(tab, {machines: machinesOn, pick: navigate});
+  route();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+/* The header and small parts shared by the pages of Tasks: tasks and agents, calendar, machines. */
+#tasksHeader{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4)}
+#tasksHeader:empty{min-height:60px}
+.mute{color:var(--muted)}.small{font-size:var(--size-small)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
+.section-head{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-2)}
+.section-head>div{flex:1 1 280px;min-width:0}
+.task-head{margin-bottom:var(--space-3)}.task-head h1{min-width:0;overflow-wrap:anywhere;font-size:var(--size-section)}
+.composer-row{flex-wrap:nowrap;align-items:flex-end}.composer-row :is(textarea,input){flex:1;min-width:0}.composer-row textarea{max-height:40dvh}
+
+/* Machines: tables on a wide screen, one block for each row on a phone */
+.board-page{display:grid;gap:var(--space-5);max-width:1120px;margin:0 auto;padding:var(--space-1) var(--space-4) var(--space-6)}
+.board-page section{display:grid;gap:var(--space-2);min-width:0}
+.board-page .box{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.board-page td{vertical-align:top}.board-page tr:last-child td{border-bottom:0}
+.board-page td b+.mute{display:block}
+@media(max-width:800px){
+  #tasksHeader{padding:var(--space-2) var(--space-3)}#tasksHeader [role=tablist]{flex:1 1 100%;flex-wrap:wrap}#tasksHeader [role=tab]{padding-inline:12px}
+  .board-page{padding-inline:var(--space-3)}
+  .board-page tr:has(th){display:none}
+  .board-page tr{display:grid;gap:2px;padding:var(--space-3)}.board-page tr+tr{border-top:1px solid var(--line)}
+  .board-page td{padding:0;border:0}.board-page td:empty{display:none}
+  .board-page td[data-label]{display:grid;grid-template-columns:90px minmax(0,1fr)}
+  .board-page td[data-label]::before{content:attr(data-label);color:var(--muted);font-size:var(--size-small)}
+}

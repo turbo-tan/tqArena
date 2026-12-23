@@ -1,0 +1,26 @@
+# One improvement job. Folder layout: <deploy>/settings.toml, <deploy>/jobs/<name>/job.toml; the runner keeps
+# checkout/, state.json and attempts.jsonl next to this file.
+name = "example"
+instructions = """
+Make the function in value.py return a smaller number without breaking its tests.
+"""
+
+[target]
+repo = "https://example.com/you/project.git"   # or a local path
+base = "main"
+branch_prefix = "improve/example-"             # every attempt is its own branch; nothing is merged automatically
+protected = ["tests/", "bench/"]               # the agent may not touch these (the score and checks live here)
+
+[score]
+cmd = "python3 bench/score.py"                 # prints the number last; runs on a clean export of the candidate
+direction = "lower"                            # or "higher"
+label = "ms per call, 1,000 calls, median of 5" # what the number measures (workload, precision, procedure)
+noise_runs = 3                                 # baseline runs at the start
+margin = 0.005                                 # a candidate must beat the best by more than this fraction
+
+[checks]
+cmds = ["python3 -m pytest -q tests"]
+
+[budget]
+rounds = 40
+stall = 10                                     # stop after this many rounds without a kept candidate

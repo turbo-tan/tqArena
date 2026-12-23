@@ -1,0 +1,20 @@
+tqArena product preview
+
+1. Extract the entire folder. Install uv if necessary from
+   https://docs.astral.sh/uv/ . First launch can download dependencies.
+2. Open Start-Arena.cmd (Windows), Start-Arena.command (macOS), or
+   run sh Start-Arena.command (Linux). If a desktop blocks the script,
+   open a terminal in this folder and run
+
+   uv run --locked tq-arena setup --guided --port 7862
+
+3. Select a running local model and Start chatting. If you have no model
+   yet, open Notebooks in the sidebar.
+4. Choose Open the sales example. Look at the cells, press Run all, then
+   choose Export PDF in the menu. Notebook code runs on this machine with your permissions.
+   Review code before running it. The CSV is stored in the notebook.
+
+For chat you need a separate model server such as tqserve. Image generation
+also needs a configured image engine. No model weights are included.
+The default port is 7860. Use a different port if another copy is running.
+To shut down the server you started, press Ctrl+C in its terminal.

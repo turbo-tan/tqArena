@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!.dockerignore
+!pyproject.toml
+!uv.lock
+!tq_arena
+!tq_arena/**
+!static
+!static/**
+!plugins
+!plugins/**
+**/__pycache__
+**/*.pyc
+**/.env*
+**/*.duckdb*
+**/*.log

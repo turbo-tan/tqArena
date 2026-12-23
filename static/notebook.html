@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notebooks - tqArena</title>
+<script src="/static/vendor/marked.min.js"></script>
+<script src="/static/vendor/purify.min.js"></script>
+<link rel="stylesheet" href="/static/ui/theme.css">
+<link rel="stylesheet" href="/static/ui/ui.css">
+<link rel="stylesheet" href="/static/ui/notebook.css">
+<script src="/static/ui/theme.js"></script>
+<script>document.documentElement.classList.toggle("embedded", new URLSearchParams(location.search).get("embedded") === "1");</script>
+</head>
+<body>
+<div id="notice" hidden></div>
+<main>
+  <section id="login" class="empty-state" hidden>
+    <p>Sign in to tqArena as the owner first, then reload this page.</p><a class="button pri" href="/">Open tqArena</a>
+  </section>
+
+  <section id="home" class="stack" aria-label="Notebooks" hidden>
+    <a class="button ghost alone" data-icon="back" href="/">Back to tqArena</a>
+    <h1 class="alone">Notebooks</h1>
+    <p class="help">Write Python in cells, or say what a cell should do and let your model write it. Cells run on this computer.
+      Ask sends the notebook to your local model only.</p>
+    <div class="row">
+      <button id="newNotebook" class="pri" type="button" data-icon="plus">New notebook</button>
+      <button id="importMenu" type="button" data-icon="upload">Import</button>
+      <button id="sampleReport" type="button" class="ghost">Open the sales example</button>
+    </div>
+    <input id="importFile" type="file" accept=".ipynb,application/json" aria-label="Notebook file" hidden>
+    <nav id="list" class="card-list" aria-label="Your notebooks"></nav>
+  </section>
+
+  <article id="editor" hidden>
+    <header>
+      <button id="showList" type="button" class="icon ghost" data-icon="back" aria-label="All notebooks"></button>
+      <h1 id="title"></h1>
+      <span id="kernelState" class="status" role="status"></span>
+      <button id="interrupt" type="button" class="danger" data-icon="stop" hidden>Stop</button>
+      <button id="runAll" type="button" data-icon="play">Run all</button>
+      <button id="notebookMenu" type="button" class="icon ghost" data-icon="more" aria-label="Notebook menu"></button>
+    </header>
+    <details id="files" class="fold" hidden><summary>Files</summary><ul id="fileList"></ul></details>
+    <div id="cells"></div>
+    <div class="row add-row">
+      <button type="button" data-add="code" data-icon="plus">Code</button>
+      <button type="button" data-add="markdown" data-icon="plus">Text</button>
+    </div>
+  </article>
+</main>
+<script src="/static/ui/ui.js"></script>
+<script src="/static/ui/notebook.js"></script>
+</body>
+</html>

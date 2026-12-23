@@ -1,0 +1,20 @@
+# tqArena improvement jobs: per-machine settings. Copy to <deploy folder>/settings.toml (outside any repository).
+# No secrets here: name the environment variable that holds an API key (api_key_env); the runner reads it at start.
+
+[agent]                      # default brain for every job (a job may override any field in its own [agent])
+base_url = "http://127.0.0.1:8086/v1"   # any OpenAI-compatible server: tqserve, llama.cpp, vLLM, an llm-router
+model = "local"
+api_key_env = ""             # e.g. "ROUTER_KEY" when the server needs a key; leave empty for a local engine
+max_steps = 30
+max_tokens = 4096
+
+[run]                        # where candidate code (checks + score) runs
+container = ""               # e.g. "tqllm-build:cuda" - preferred: no network, nothing of the host but the export
+container_args = []          # e.g. ["--gpus", "all"] or ["--device", "/dev/dri"]
+allow_host = false           # true runs candidate code directly on this machine: only for trusted, local jobs
+timeout_min = 30
+
+[notify]                     # out-notices: a kept change, a finished job, an error
+telegram = false             # true sends them to the owner's chat
+token_env = "TELEGRAM_BOT_TOKEN"     # names of environment variables, never the values: load them from a
+chat_env = "TELEGRAM_HOME_CHANNEL"   # chmod 600 secrets.env in the deploy folder (set -a; . secrets.env)

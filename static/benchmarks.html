@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Benchmarks - tqArena</title>
+<link rel="stylesheet" href="/static/ui/theme.css">
+<link rel="stylesheet" href="/static/ui/ui.css">
+<script src="/static/ui/theme.js"></script>
+<style>
+/* Layout of the benchmark record. Colours come from theme.css. */
+header{padding:var(--space-3) var(--space-4) 0}
+main{max-width:1180px;margin:auto;padding:38px 28px 72px}
+.eyebrow{font:var(--size-small) var(--mono);letter-spacing:1.4px;text-transform:uppercase;color:var(--accent)}
+h1{font-size:34px;line-height:1.18;letter-spacing:-.7px;margin:8px 0 10px}
+.lede{font-size:15px;color:var(--muted);max-width:780px;margin:0 0 24px}
+.hero{display:grid;grid-template-columns:1.3fr .7fr;gap:14px;margin:24px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px}
+.hero-num{font:700 clamp(42px,7vw,68px)/1 var(--mono);letter-spacing:-4px;color:var(--good)}
+.hero-label{font-size:var(--size-small);color:var(--muted);margin-top:8px;text-transform:uppercase;letter-spacing:.8px}
+.hero-meta{display:flex;gap:16px;flex-wrap:wrap;margin-top:20px}
+.meta{border-left:2px solid var(--line);padding-left:10px}
+.meta b{font:600 14px var(--mono);display:block}
+.meta small{color:var(--muted);font-size:var(--size-small)}
+.callout{border:1px solid var(--warn);background:var(--warn-soft);border-radius:10px;padding:14px;font-size:13px}
+.section-head{display:flex;align-items:end;justify-content:space-between;gap:14px;margin:36px 0 12px}
+.section-head h2{font-size:20px;margin:0}
+.section-head p{color:var(--muted);font-size:var(--size-small);margin:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.run{position:relative;overflow:hidden}
+.run-top{display:flex;align-items:flex-start;gap:12px}
+.run h3{font-size:15px;margin:0 0 3px}
+.badge{margin-left:auto;white-space:nowrap;border:1px solid var(--line);border-radius:20px;padding:2px 9px;font:var(--size-small) var(--mono);text-transform:uppercase;color:var(--muted)}
+.badge.good{border-color:var(--good);color:var(--good)}
+.badge.wait{border-color:var(--warn);color:var(--warn)}
+.rate{font:650 30px var(--mono);margin:17px 0 2px}
+.rate small{font:12px system-ui;color:var(--muted)}
+.sub{font-size:var(--size-small);color:var(--muted)}
+.bars{height:94px;display:flex;align-items:end;gap:8px;margin:16px 0 10px;padding:0 2px}
+.bar{flex:1;min-width:20px;position:relative;background:var(--accent);border-radius:4px 4px 0 0;min-height:3px}
+.bar em{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font:var(--size-small) var(--mono);font-style:normal;color:var(--muted);white-space:nowrap}
+.barline{position:absolute;left:0;right:0;bottom:27%;border-top:1px dashed var(--good);opacity:.8}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.pill{border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:var(--size-small) var(--mono);color:var(--muted)}
+.run p{font-size:var(--size-small);color:var(--muted);margin:10px 0 0}
+.tablewrap{overflow:auto}
+.runs{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:var(--size-small)}
+.runs th,.runs td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.runs th{color:var(--muted);font-weight:500;background:var(--raised)}
+.runs td.num{text-align:right;font-family:var(--mono)}
+.suite{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.prompt h3{font-size:14px;margin:0}
+.prompt code{display:block;font:var(--size-small)/1.5 var(--mono);white-space:pre-wrap;margin:12px 0}
+.prompt .validate{border-top:1px solid var(--line);padding-top:9px;color:var(--muted);font-size:var(--size-small)}
+.recipe{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.recipe pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:13px;white-space:pre-wrap;overflow:auto;font:var(--size-small)/1.55 var(--mono);margin:10px 0 0}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fact{background:var(--raised);border-radius:7px;padding:10px}
+.fact small{display:block;color:var(--muted);font-size:var(--size-small);text-transform:uppercase}
+.fact b{font:12px var(--mono)}
+.foot{color:var(--muted);font-size:var(--size-small);margin-top:28px;border-top:1px solid var(--line);padding-top:15px}
+.copy{float:right}
+@media(max-width:800px){main{padding:26px 15px}
+.hero,.grid,.suite,.recipe{grid-template-columns:1fr}
+.facts{grid-template-columns:1fr 1fr}
+h1{font-size:28px}}
+
+.demo-frame{width:100%;height:min(78vh,780px);border:1px solid var(--line);border-radius:10px;background:white}
+.demo-meta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--muted);font:var(--size-small) var(--mono);margin:9px 0}
+</style></head>
+<body><header><a class="button ghost" data-icon="back" href="/">Back to tqArena</a></header>
+<main>
+<div class="eyebrow">Reproducible performance record / 01</div>
+<h1 id="title">Qwen3.8-27B TQ3_4S-v2</h1>
+<p class="lede">A measured DFlash2 reproduction and long-context copy probe on one RTX 3090. The page separates short-prompt throughput from long-prompt results, and shows each timed run rather than a single peak.</p>
+<div class="hero">
+  <section class="card"><div class="hero-num" id="headline">--</div><div class="hero-label">tok/s median · short-prompt reference</div><div class="hero-meta"><div class="meta"><b id="prompt-length">--</b><small>prompt tokens</small></div><div class="meta"><b id="window">--</b><small>context window</small></div><div class="meta"><b id="suite-runs">--</b><small>timed requests</small></div><div class="meta"><b id="output-length">--</b><small>generated tokens</small></div></div></section>
+  <aside class="callout"><strong>Long-context gate is separate.</strong><br>The short-prompt reproduction uses a 32K context window but only a few hundred prompt tokens. The copy workload measures full-prefill decode with 31K+ prompt tokens. An inter-request KV cache is not used; every timed request prefills its full prompt again.</aside>
+</div>
+<div class="section-head"><h2>Run cards</h2><p>RTX 3090 · batch 1 · TQ3_4S-v2 · TQLLM tqserve</p></div>
+<div class="grid" id="run-cards"></div>
+<div class="section-head"><h2>Run-by-run evidence</h2><p>Rates use engine-reported decode time; prefill is shown separately.</p></div>
+<div class="tablewrap"><table class="runs"><thead><tr><th>Workload</th><th>Prompt tokens</th><th>Context window</th><th>Run rates (tok/s)</th><th>Median</th><th>Max tok/s</th><th>Prefill ms</th><th>Output check</th></tr></thead><tbody id="run-table"></tbody></table></div>
+<div class="section-head"><h2>Generated HTML showcase</h2><p>Coral Cathedral · rendered in an isolated iframe</p></div>
+<section class="card"><div class="demo-meta"><span>Qwen3.8-27B TQ3_4S-v2 / DFlash2 / RTX 3090</span><a href="/benchmarks/generated/coral-cathedral.html" target="_blank" rel="noopener">Open page in new tab ↗</a><span id="html-metrics">Awaiting generation run</span></div><iframe class="demo-frame" src="/benchmarks/generated/coral-cathedral.html" sandbox="allow-scripts allow-pointer-lock allow-modals" title="Generated Coral Cathedral aquarium"></iframe></section>
+<div class="section-head"><h2>Long-context prompt suite</h2><p>Every scored request must contain at least 32,768 actual prompt tokens.</p></div>
+<div class="suite" id="prompt-suite"></div>
+<div class="section-head"><h2>Reproduction recipe</h2><p>Set local model paths through environment variables; preserve the exact prompt and corpus for comparisons.</p></div>
+<div class="recipe"><section class="card"><h3 style="margin:0">Runtime settings <button class="copy" id="copy-env">Copy</button></h3><pre id="env"></pre><div class="facts" id="facts"></div></section><section class="card"><h3 style="margin:0">Measurement contract</h3><pre id="contract"></pre><p class="sub">The first request warms model weights and kernels. Keep the measured prompt intact, issue requests sequentially, and retain all individual results.</p></section></div>
+<div class="foot">Local benchmark record. A workload-specific copy/retrieval result describes that workload; it is not a general-chat decode rate. No external benchmark submission is made from this page.</div>
+</main>
+<script>
+const $=s=>document.querySelector(s), fmt=(n,d=0)=>n==null?'pending':Number(n).toFixed(d), rate=n=>n==null?'pending':`${Number(n).toFixed(1)} tok/s`;
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+fetch('/benchmarks/qwen38_tq3_3090.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(d=>{
+  $('#title').textContent=d.title;
+  const ref=d.runs.find(x=>x.id==='reasoning-v1-reference');
+  $('#headline').textContent=fmt(ref.median_tok_s,1);$('#prompt-length').textContent=ref.prompt_tokens.toLocaleString();$('#window').textContent=ref.context_window_tokens.toLocaleString();$('#suite-runs').textContent=ref.rates_tok_s.length;$('#output-length').textContent=ref.output_tokens;
+  $('#run-cards').innerHTML=d.runs.map(x=>{const vals=x.rates_tok_s||[x.rate_tok_s].filter(v=>v!=null), good=x.status==='reproduced'||x.status==='measured', max=Math.max(...vals,1);return `<article class="card run"><div class="run-top"><div><h3>${esc(x.label)}</h3><div class="sub">${esc(x.prompt_tokens?.toLocaleString()||'32K+ target')} prompt tokens / ${esc(x.context_window_tokens.toLocaleString())} context</div></div><span class="badge ${good?'good':'wait'}">${esc(x.status)}</span></div><div class="rate">${rate(x.median_tok_s??x.rate_tok_s)} <small>${x.median_tok_s?'median':'screen'}</small></div><div class="sub">${esc(x.workload)}</div><div class="bars">${vals.length?vals.map(v=>`<span class="bar" style="height:${Math.max(5,v/max*80)}%"><em>${Number(v).toFixed(1)}</em></span>`).join(''):'<span class="sub">No timed result yet</span>'}</div><div class="stats"><span class="pill">reasoning ${x.reasoning?'on':'off'}</span><span class="pill">out ${esc(x.output_tokens||512)} tokens</span><span class="pill">max ${vals.length?Math.max(...vals).toFixed(1):'--'} tok/s</span>${x.lookup?`<span class="pill">lookup threshold ${esc(x.lookup.strong_threshold)}</span>`:''}${x.settings?`<span class="pill">threshold ${esc(x.settings.strong_threshold)}</span>`:''}</div><p>${esc(x.interpretation||'')}</p></article>`}).join('');
+  const flat=[];for(const x of d.runs){if(x.rates_tok_s)flat.push({x, rates:x.rates_tok_s});else if(x.rate_tok_s!=null)flat.push({x,rates:[x.rate_tok_s]})}$('#run-table').innerHTML=flat.map(({x,rates})=>`<tr><td>${esc(x.label)}</td><td class="num">${esc(x.prompt_tokens.toLocaleString())}</td><td class="num">${esc(x.context_window_tokens.toLocaleString())}</td><td class="num">${rates.map(v=>Number(v).toFixed(1)).join(' / ')}</td><td class="num">${fmt(x.median_tok_s??x.rate_tok_s,1)}</td><td class="num">${rates.length?fmt(Math.max(...rates),1):'--'}</td><td class="num">${Array.isArray(x.prefill_ms)?x.prefill_ms.map(v=>Math.round(v)).join(' / '):fmt(x.prefill_ms)}</td><td>${x.exact_output_match?'token match':x.exact_prefix?'exact prefix':'--'}</td></tr>`).join('');
+  $('#prompt-suite').innerHTML=d.prompt_suite.map(p=>`<article class="card prompt"><h3>${esc(p.id.replaceAll('-',' '))}</h3><code>${esc(p.task)}</code><div class="validate"><b>Gate:</b> ${esc(p.context_requirement)}<br><b>Check:</b> ${esc(p.validator)}</div></article>`).join('');
+  $('#env').textContent=d.reproduction.environment+'\nTQLLM_DFLASH="$DRAFT_GGUF" TQLLM_DRAFT_VOCAB="$DRAFT_VOCAB" \\\n+tqserve --model "$TARGET_GGUF" --tokenizer "$TOKENIZER_TQTOK" \\\n+  --context 40960 --reasoning off --np 1';
+  $('#contract').textContent=d.reproduction.request+'\n\nModel: '+d.engine.model+'\nDrafter: '+d.engine.drafter+'\nDraft tree: D='+d.engine.draft_depth+', dynamic; BF16 KV\nVerify columns: '+d.engine.verify_columns+'\nTemperature: '+d.engine.temperature+'; batch: '+d.engine.batch;
+  $('#facts').innerHTML=`<div class="fact"><small>GPU</small><b>${esc(d.hardware.gpu)}</b></div><div class="fact"><small>Power limit</small><b>${esc(d.hardware.power_limit_w)} W</b></div><div class="fact"><small>Engine commit</small><b>${esc(d.engine.commit.slice(0,7))}</b></div>`;
+}).catch(e=>{$('#run-cards').textContent='Benchmark data could not be loaded: '+e.message});
+$('#copy-env').onclick=async()=>{await navigator.clipboard.writeText($('#env').textContent);$('#copy-env').textContent='Copied';setTimeout(()=>$('#copy-env').textContent='Copy',1000)};
+</script></body></html>
