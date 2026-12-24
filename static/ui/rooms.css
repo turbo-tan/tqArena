@@ -49,6 +49,7 @@ body:not(.easy) .room-thread-wrap:not(:has(.room-start:not([hidden]))) .room-flo
 .room-error details{color:var(--muted);font-size:var(--size-small)}
 .room-error code{display:block;white-space:pre-wrap}
 #roomView.compact .room-message{margin-bottom:6px;padding:6px var(--space-3);font-size:var(--size-control)}
+.synth-reveal-frame{overflow-x:auto;max-width:100%}
 .synth-badge,.room-people .tag,.crew-task-pill{padding:1px 8px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:var(--size-small)}
 .synth-badge:is(.chair,.final){border-color:var(--accent);color:var(--accent)}.synth-badge.critic{border-color:var(--warn);color:var(--warn)}
 .room-diff{margin-top:var(--space-2);padding:6px 10px;border:1px solid var(--line);border-radius:var(--radius)}

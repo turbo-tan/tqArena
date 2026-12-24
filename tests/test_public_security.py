@@ -154,7 +154,7 @@ HOST_ROUTES = [  # changes the settings, hands out keys, or reads and runs thing
 
 def let_through(client, headers=FROM_THE_NETWORK):
     """The routes that did not turn this request away."""
-    replies = {f'{m} {p}': client.request(m, p, headers=headers, json=None if m == 'GET' else {'runtime': 'none'} if p.endswith('/connect') else {}) for m, p in HOST_ROUTES}
+    replies = {f'{m} {p}': client.request(m, p, headers=headers, json=None if m == 'GET' else {'runtime': 'none'} if p.endswith('/connect') else {'address': '192.0.2.9:1'} if p.endswith('images/check') else {}) for m, p in HOST_ROUTES}
     return {route: f'{r.status_code} {r.text[:80]}' for route, r in replies.items() if r.status_code != 403}
 
 
@@ -222,7 +222,7 @@ OPEN_WRITES = {
     '/api/ui': 'does nothing', '/api/runs/{rid}/cancel': 'chat', '/api/chat': 'chat; a project folder is checked in the route', '/api/sessions/{sid}/settings': 'the folder is checked in the route',
     '/api/rooms/{rid}/task': 'task board; a container is checked in the route', '/api/rooms/{rid}/settings': 'the runner is checked in the route',
     '/api/auth/login': 'signs in', '/api/auth/session': 'signs out', '/api/auth/password': 'asks for the old password', '/api/workspace/memory-approvals': 'task board',
-    '/node/v1/poll': 'has its own key',
+    '/node/v1/poll': 'has its own key', '/api/tools/images/check': 'an address of the caller is checked in the route',
 }
 OPEN_AREAS = ('/api/sessions', '/api/attachments', '/api/rooms', '/api/knowledge', '/api/workspace/bindings', '/api/workspace/{kind}', '/api/workspace/project-memory/import', '/api/documents',
               '/api/compare', '/api/loom/chats', '/api/auth/mfa', '/agent/', '/v1/', '/mock/', '/api/claim', '/api/release', '/api/wait', '/api/observe', '/api/bump', '/api/cancel', '/api/renew', '/api/task/{op}')

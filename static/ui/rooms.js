@@ -82,7 +82,8 @@
   function updateActions(){const running=Boolean(current?.running),sending=Boolean(roomId&&sendingRooms.has(roomId)),busy=running||sending||uploadingRoomAttachments||settingsSaving;el('roomSend').disabled=!current||busy||(!el('roomPrompt').value.trim()&&!roomDraftAttachments.length);el('roomAttachFiles').disabled=!current||busy;el('roomAttachLink').disabled=!current||busy;el('roomLinkAdd').disabled=busy;el('roomStop').disabled=!current||!running;el('roomStop').hidden=!running;el('roomSend').hidden=running;el('roomMerge').disabled=!current||running||sending||settingsSaving||!current.participants.some(p=>!p.muted);const hasContent=Boolean(current?.messages?.length||current?.settings?.crew?.state?.phase);el('roomMenuClear').disabled=!current||running||sending||settingsSaving||!hasContent;const rulesDisabled=!current||running||sending||settingsSaving;for(const control of document.querySelectorAll('[data-seg-target], #roomChair, #roomSave, #roomLoopToggle, [data-room-pane="rules"] input, [data-room-pane="rules"] select, [data-room-pane="crew"] input, [data-room-pane="crew"] select, [data-room-pane="crew"] button'))control.disabled=rulesDisabled;el('roomSynthTop').disabled=el('roomMerge').disabled;el('roomPlus').disabled=!current;const qa=el('roomQuickAdd');if(qa)qa.disabled=!current||running||sending||settingsSaving;for(const b of document.querySelectorAll('#roomCrewBar button'))b.disabled=!current||running||sending||settingsSaving;}
   const request = async (path, method='GET', body) => {
     const r = await fetch(path, {method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
-    const data = await r.json(); if(!r.ok) throw Error(data.detail || 'That did not work'); return data;
+    const data = await r.json().catch(() => null), why = data?.detail;  // a proxy or a crash answers with a page, not with JSON
+    if(!r.ok || data === null) throw Error(typeof why === 'string' ? why : 'tqArena could not do that (error ' + r.status + '). Try again in a moment.'); return data;
   };
   const run = fn => async () => {try {await fn();} catch(e) {status(e.message);}};
   const node = (tag, text) => {const n=document.createElement(tag);n.textContent=text;return n;};
@@ -131,7 +132,8 @@
 
     const btn = node('button', 'Show who wrote what');
     btn.type = 'button'; btn.className = 'synth-reveal'; btn.setAttribute('aria-expanded', 'false');
-    const table = document.createElement('table'); table.className = 'synth-reveal-table'; table.hidden = true;
+    const table = document.createElement('table'); table.className = 'synth-reveal-table';
+    const frame = node('div', ''); frame.className = 'synth-reveal-frame'; frame.hidden = true; frame.append(table);  // scrolls inside the message
     const thead = document.createElement('thead');
     const htr = document.createElement('tr');
     for (const col of ['Draft', 'Person', 'Point of view', 'Result', 'Size and time']) htr.append(node('th', col));
@@ -150,12 +152,12 @@
     }
     table.append(tbody);
     btn.onclick = () => {
-      const show = table.hidden;
-      table.hidden = !show;
+      const show = frame.hidden;
+      frame.hidden = !show;
       btn.setAttribute('aria-expanded', String(show));
       btn.textContent = show ? 'Hide who wrote what' : 'Show who wrote what';
     };
-    body.replaceChildren(head, meta, btn, table);
+    body.replaceChildren(head, meta, btn, frame);
     return pill.textContent + ' · ' + bits.join(' · ');
   }
   function article(m) {

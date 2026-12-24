@@ -389,7 +389,7 @@ async def three_asset(path: str):
 # Shared look and behaviour of all pages (docs/design.md, section 3). A fixed list like VENDOR_TYPES, no build step.
 UI_TYPES = {"presence.js": "application/javascript", "theme.css": "text/css", "ui.css": "text/css", "chat.css": "text/css", "rooms.css": "text/css", "places.css": "text/css",
             "theme.js": "application/javascript", "ui.js": "application/javascript", "shell.js": "application/javascript",
-            "settings.js": "application/javascript", "scene.js": "application/javascript",
+            "settings.js": "application/javascript", "sign-in.js": "application/javascript", "scene.js": "application/javascript",
             "preview.js": "application/javascript", "pictures.js": "application/javascript", "searches.js": "application/javascript",
             "profiles.js": "application/javascript", "people.js": "application/javascript", "room-agents.js": "application/javascript", "composer.js": "application/javascript", "rooms.js": "application/javascript",
             "addins.js": "application/javascript", "coding.js": "application/javascript", "features.js": "application/javascript",
@@ -703,10 +703,12 @@ async def workspaces_list():
     return {"ok": True, "default": usual, "workspaces": folders}
 
 
-@app.post("/api/tools/images/check", dependencies=HOST)
+@app.post("/api/tools/images/check")
 async def image_check(req: Request):
     """Can the picture server make pictures? Body {"address": ...} tries that address; without it, the saved setting."""
     p = await json_object(req)
+    if p.get("address"):
+        HOST[0].dependency(req)
     try:
         eng = image_gen.server_engine(p["address"]) if p.get("address") else image_gen.pick_engine(load_config())
     except ValueError as exc:
@@ -737,9 +739,7 @@ async def search_test(req: Request):
     if not cfg.get("api_key"):
         cfg = {**cfg, "api_key": load_config().get("web_search", {}).get("api_key", "")}
     try:
-        result = json.loads(
-            await web_search(p.get("query", ""), p.get("max_results", 5), cfg)
-        )
+        result = json.loads(await web_search(p.get("query", ""), p.get("max_results", 5), cfg))
         if isinstance(result, dict) and result.get("error"):
             raise ValueError(result["error"])
         return {"ok": True, "results": result}

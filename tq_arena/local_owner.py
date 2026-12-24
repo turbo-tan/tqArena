@@ -123,7 +123,8 @@ def host_owner(server, refusal, team_refusal=None, remote_env=None):
     return check
 
 
-ON_THIS_COMPUTER = "Without a sign-in this works only on the computer that runs tqArena: open it there at localhost, or sign in as the owner"
+ON_THIS_COMPUTER = ("Sign in as the owner to change settings or run things from this computer. "
+                    "No password yet? Open tqArena at localhost on the computer where it runs.")
 
 
 def host_routes(server, team_refusal="Owner permission required"):
