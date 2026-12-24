@@ -341,15 +341,15 @@ def test_ten_percent_of_the_disk_stay_free(tmp_path, monkeypatch):
 
 # The command and the data folder
 
-def test_plain_command_opens_the_running_one_or_takes_a_free_port(monkeypatch, capsys):
-    opened = []
+def test_plain_command_opens_the_running_one_or_takes_a_free_port(monkeypatch, capsys, tmp_path):
+    opened, server = [], SimpleNamespace(DATA=tmp_path)
     monkeypatch.setattr(discovery, "open_local", lambda server, port, url, *a, **k: opened.append((port, url)))
     monkeypatch.setattr(discovery, "responding", lambda port: port == 7861)
     monkeypatch.setattr(discovery, "port_free", lambda port: port > 7861)
-    discovery.launch(None)
+    discovery.launch(server)
     assert opened == [(7861, "http://127.0.0.1:7861/")] and "already running" in capsys.readouterr().out
     monkeypatch.setattr(discovery, "responding", lambda port: False)
-    discovery.launch(None)
+    discovery.launch(server)
     assert opened[-1][0] == 7862 and "Ctrl+C stops it" in capsys.readouterr().out
 
 
