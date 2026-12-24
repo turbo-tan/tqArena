@@ -12,7 +12,8 @@ import threading
 from http.cookies import SimpleCookie
 from pathlib import Path
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException
+from starlette.requests import HTTPConnection
 
 from .auth import local_host, same_site
 from .vault import VaultUnavailable
@@ -109,12 +110,22 @@ def is_loopback(host):
 def host_owner(server, refusal, team_refusal=None, remote_env=None):
     """A route guard for what acts on this computer: never for team accounts; without a sign-in (no vault, or the owner
     session that --no-login adds) only from this machine. remote_env names a variable that opens --no-login to the LAN."""
-    def check(req: Request):
+    def check(req: HTTPConnection):
         if server.team_manager.current_user():
             raise HTTPException(403, team_refusal or refusal)
         synthesized = req.scope.get("tq_arena.local_owner") and not (remote_env and os.environ.get(remote_env) == "1")
         if not server.vault.configured or synthesized:
             client = req.client.host if req.client else ""
             if not is_loopback(client) or not is_loopback(req.headers.get("host", "")):
-                raise HTTPException(403, refusal)
+                # with a password the page can offer the sign-in; a browser that signed in is served from everywhere
+                raise HTTPException(403, refusal, headers={"X-Arena-Sign-In": "1"} if server.vault.configured else None)
+    check.host_owner = True  # tests/test_public_security.py looks for it on every route
     return check
+
+
+ON_THIS_COMPUTER = "Without a sign-in this works only on the computer that runs tqArena: open it there at localhost, or sign in as the owner"
+
+
+def host_routes(server, team_refusal="Owner permission required"):
+    """dependencies= of a route or router that changes the settings, hands out keys, or reads and runs things on this computer."""
+    return [Depends(host_owner(server, ON_THIS_COMPUTER, team_refusal))]

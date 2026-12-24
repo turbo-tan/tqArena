@@ -123,7 +123,7 @@ def test_a_folder_that_tqarena_did_not_make_is_not_touched(repo):
 def test_only_the_owner_and_only_when_no_chat_uses_it(repo):
     chats, member = [], [None]
     app = FastAPI()
-    chat_copy.install(SimpleNamespace(app=app, team_manager=SimpleNamespace(current_user=lambda: member[0]),
+    chat_copy.install(SimpleNamespace(app=app, vault=SimpleNamespace(configured=True), team_manager=SimpleNamespace(current_user=lambda: member[0]),
                                       get_store=lambda: SimpleNamespace(control_list=lambda *a: chats)))
     client = TestClient(app)
     made = client.post("/api/copies", json={"folder": str(repo), "name": "One"}).json()

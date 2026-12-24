@@ -24,6 +24,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from .provider import digest
+from .local_owner import host_routes
 from . import memory_providers
 from .node_bookings import booking_activity
 from .presence import Presence, install as install_presence
@@ -779,7 +780,7 @@ MCP_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 def install(server, rooms):
     loom = Loom(server, rooms)
-    router = APIRouter()
+    router, host = APIRouter(), host_routes(server)
 
     def fail(exc):
         return JSONResponse({"error": {"message": str(exc)}}, status_code=exc.status)
@@ -789,7 +790,7 @@ def install(server, rooms):
     async def agents():
         return {"agents": loom.agents()}
 
-    @router.post("/api/loom/agents", status_code=201)
+    @router.post("/api/loom/agents", status_code=201, dependencies=host)
     async def new_agent(req: Request):
         try:
             return loom.create_agent(await req.json())
@@ -798,7 +799,7 @@ def install(server, rooms):
         except ValueError as exc:
             raise HTTPException(422, "Body must be JSON") from exc
 
-    @router.delete("/api/loom/agents/{kid}")
+    @router.delete("/api/loom/agents/{kid}", dependencies=host)
     async def revoke(kid: str):
         row = next((r for r in server.get_store().control_list("api_keys") if r["id"] == kid and SCOPE in r.get("scopes", [])), None)
         if not row:
@@ -808,7 +809,7 @@ def install(server, rooms):
         server.get_store().control_put("api_keys", row["digest"], row)
         return {"ok": True}
 
-    @router.post("/api/loom/models/{name}/stop")
+    @router.post("/api/loom/models/{name}/stop", dependencies=host)
     async def stop_model(name: str):
         return {"stopped": loom.models.stop(name)}
 
@@ -824,7 +825,7 @@ def install(server, rooms):
     async def local():
         return {"agents": local_agents()}
 
-    @router.post("/api/loom/local-agents/connect", status_code=201)
+    @router.post("/api/loom/local-agents/connect", status_code=201, dependencies=host)
     async def local_connect(req: Request):
         """One click: create (or replace) an agent key and register it in this machine's Claude Code, user scope.
         The key goes straight into Claude Code's config and is never shown."""
@@ -843,7 +844,7 @@ def install(server, rooms):
         except (ValueError, AttributeError) as exc:
             raise HTTPException(422, "Body must be a JSON object") from exc
 
-    @router.post("/api/loom/agents/{kid}/reconnect", status_code=201)
+    @router.post("/api/loom/agents/{kid}/reconnect", status_code=201, dependencies=host)
     async def reconnect(kid: str):
         try:
             return loom.reconnect(kid)
@@ -922,7 +923,7 @@ def install(server, rooms):
         except Exception as exc:
             raise HTTPException(503, "Memory provider unavailable: " + str(exc)[:200]) from exc
 
-    @router.put("/api/loom/memory")
+    @router.put("/api/loom/memory", dependencies=host)
     async def memory_put(req: Request):
         try:
             payload = await req.json()
@@ -990,7 +991,7 @@ def install(server, rooms):
             loom.store().control_put("loom_task_changes", rid, {"session_id": session_id})
         return await get_task_changes(rid)
 
-    @router.post("/api/rooms/{rid}/task/retry", status_code=202)
+    @router.post("/api/rooms/{rid}/task/retry", status_code=202, dependencies=host)
     async def retry_task(rid: str):
         async with loom.lock:
             card = loom.card(rid)
@@ -1002,7 +1003,7 @@ def install(server, rooms):
             loom.save(card, "human", "worker retry requested")
             return {"queued": True}
 
-    @router.post("/api/rooms/{rid}/task/dispatch")
+    @router.post("/api/rooms/{rid}/task/dispatch", dependencies=host)
     async def dispatch_task(rid: str):
         from .agent_tools import allowed_engine
         from .worker_slots import validate_endpoint
@@ -1057,6 +1058,8 @@ def install(server, rooms):
             value = await req.json()
             if not isinstance(value, dict):
                 raise LoomError("Task must be an object")
+            if isinstance(value.get("worker_budget"), dict) and value["worker_budget"].get("tier") in (2, 3):  # files and commands in a container
+                host[0].dependency(req)
             state = value.pop("state", None)
             async with loom.lock:
                 card = loom.card(rid)

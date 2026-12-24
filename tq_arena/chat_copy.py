@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from . import agent_tools, chat_settings
 from .changes import Refused, git, quiet, repository, uncommitted
+from .local_owner import host_routes
 
 PLACE = Path(".tqarena", "copies")
 MAX_NAMES = 5
@@ -152,7 +153,7 @@ class Named(Place):
 
 
 def install(server):
-    router, one_at_a_time = APIRouter(prefix="/api/copies"), asyncio.Lock()
+    router, one_at_a_time = APIRouter(prefix="/api/copies", dependencies=host_routes(server, "A copy of a project folder needs the owner's account")), asyncio.Lock()
 
     async def work(action, folder, *args):
         if server.team_manager.current_user():

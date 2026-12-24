@@ -22,6 +22,7 @@ from fastapi import APIRouter, HTTPException, Request
 from . import startup
 from .engine import is_wsl, port_free
 from .listen import listener_copy
+from .local_owner import host_routes
 
 PORTS = ((8086, "tqllm", "tqserve"), (8090, "tqllm", "tqserve"),
          (8080, "llama.cpp", "llama.cpp"), (8000, "vllm", "vLLM"),
@@ -207,14 +208,14 @@ def auto_selection(rows, startup, model):
 
 
 def install(server):
-    router = APIRouter()
+    router, host = APIRouter(), host_routes(server)
 
     @router.get("/api/setup/discovery")
     async def list_candidates(clients: bool = True):
         rows, tools = await discover(server, clients)
         return {"connections": [{k: v for k, v in row.items() if k != "_engine"} for row in rows], "clients": tools}
 
-    @router.post("/api/setup/discovery")
+    @router.post("/api/setup/discovery", dependencies=host)
     async def connect(request: Request):
         value = await request.json()
         if not isinstance(value, dict):

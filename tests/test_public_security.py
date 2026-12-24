@@ -3,9 +3,14 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import httpx
 import pytest
 
-from test_team import PASSWORD, accounts, login  # noqa: F401  (accounts is a fixture)
+from test_production_safety import run
+from test_team import accounts  # noqa: F401  (a fixture)
+from tq_arena.vault import CredentialVault
+
+USER, SECRET = 'owner', 'correct horse battery staple'
 
 
 @pytest.fixture(autouse=True)
@@ -123,3 +128,117 @@ def test_which_crew_commands_reach_a_runner():
     assert reaches_runner('go', {'url': 'u'}) and reaches_runner('build it', {'url': 'u'}) and reaches_runner('', {'url': 'u'})
     assert not any(reaches_runner(a, {'url': 'u'}) for a in ('runner off', 'roles', 'set max_rounds=1', 'reset'))
     assert not reaches_runner('go', {})
+
+
+# Somebody at another computer of the network. The address comes through X-Forwarded-For, which the server believes only from
+# this computer, so the test needs no second computer.
+FROM_THE_NETWORK = {'Host': '192.0.2.5:7860', 'X-Forwarded-For': '192.0.2.77'}
+HOST_ROUTES = [  # changes the settings, hands out keys, or reads and runs things on this computer
+    ('PUT', '/api/config'), ('POST', '/api/engines/test'), ('POST', '/api/profiles'), ('PUT', '/api/profiles/x'), ('DELETE', '/api/profiles/x'),
+    ('POST', '/api/tools/images/check'), ('POST', '/api/tools/web-search/test'), ('POST', '/api/tools/x/restart'),
+    ('POST', '/api/setup/discovery'), ('POST', '/api/setup/sessions'), ('GET', '/api/setup/sessions/x'), ('POST', '/api/setup/sessions/x/apply'), ('DELETE', '/api/setup/sessions/x/proposal'),
+    ('GET', '/api/changes?folder=/tmp'), ('GET', '/api/changes/diff?folder=/tmp&path=x'), ('POST', '/api/changes/undo'), ('POST', '/api/changes/put-back'), ('POST', '/api/changes/commit'),
+    ('POST', '/api/changes/pull-request'), ('GET', '/api/copies?folder=/tmp'), ('POST', '/api/copies'), ('POST', '/api/copies/bring-back'), ('POST', '/api/copies/remove'),
+    ('GET', '/api/agent-sessions?folder=/tmp'), ('GET', '/api/agent-sessions/codex/x?folder=/tmp'), ('POST', '/api/agent-sessions/codex/x/continue?folder=/tmp'),
+    ('POST', '/api/loom/agents'), ('DELETE', '/api/loom/agents/x'), ('POST', '/api/loom/agents/x/reconnect'), ('POST', '/api/loom/local-agents/connect'), ('POST', '/api/loom/models/x/stop'),
+    ('PUT', '/api/loom/memory'), ('POST', '/api/rooms/x/task/retry'), ('POST', '/api/rooms/x/task/dispatch'),
+    ('PUT', '/api/provider/config'), ('POST', '/api/provider/keys'), ('DELETE', '/api/provider/keys/x'), ('POST', '/api/provider/profiles/x/verify-tools'), ('PUT', '/api/moderator'),
+    ('POST', '/api/moderator/test'), ('POST', '/api/client-sessions/x/commands'), ('POST', '/api/code/executions'), ('POST', '/api/schedules'), ('PUT', '/api/schedules/x'),
+    ('POST', '/api/schedules/x/run'), ('POST', '/api/schedules/x/stop'), ('DELETE', '/api/schedules/x'), ('POST', '/api/workspace/project-memory/import-moraine'),
+    ('PUT', '/api/documents/categories'), ('PUT', '/api/documents/settings'), ('POST', '/api/team/users'), ('POST', '/api/team/users/x/disable'),
+    ('POST', '/api/machines'), ('POST', '/api/rooms/x/bookings'), ('POST', '/api/ops/nodes'), ('DELETE', '/api/ops/nodes/x'), ('POST', '/api/auth/lock'), ('POST', '/api/auth/setup'),
+]
+
+
+def let_through(client, headers=FROM_THE_NETWORK):
+    """The routes that did not turn this request away."""
+    replies = {f'{m} {p}': client.request(m, p, headers=headers, json=None if m == 'GET' else {'runtime': 'none'} if p.endswith('/connect') else {}) for m, p in HOST_ROUTES}
+    return {route: f'{r.status_code} {r.text[:80]}' for route, r in replies.items() if r.status_code != 403}
+
+
+def folder_chat(client, folder, headers):
+    body = {'engine_id': 'x', 'messages': [{'role': 'user', 'content': 'List the files'}], 'workdir': str(folder), 'workspace_mode': 'edit'}
+    return [client.post('/api/chat', json=body, headers=headers).status_code,
+            client.put('/api/sessions/s1/settings', json={'workdir': str(folder), 'workspace_mode': 'edit'}, headers=headers).status_code]
+
+
+def test_without_a_password_the_network_cannot_change_settings_or_run_things(tmp_path):
+    data = tmp_path / 'data'
+    proc = run(data, '--allow-unauthenticated', env={'TQ_ARENA_OPS': '1', 'HOME': str(tmp_path)})
+    try:
+        with httpx.Client(base_url=proc.url, timeout=30) as client:
+            assert let_through(client) == {}
+            assert folder_chat(client, tmp_path, FROM_THE_NETWORK) == [403, 403]
+            assert not (data / 'config.json').exists()  # nobody took this tqArena over with a password of their own
+            assert client.get('/api/config', headers=FROM_THE_NETWORK).status_code == 200  # looking and chatting stay open
+            assert client.put('/api/config', json={'engines': []}).status_code == 200  # the person at this computer
+            assert client.post('/api/auth/setup', json={'username': USER, 'password': SECRET}).status_code == 200
+    finally:
+        proc.terminate(); proc.wait(timeout=20)
+
+
+def test_no_login_serves_the_network_only_after_a_sign_in(tmp_path):
+    data, unlock = tmp_path / 'data', tmp_path / 'unlock'
+    CredentialVault(data / 'config.json').setup(USER, SECRET, {'engines': []})
+    unlock.write_text(f'{USER}\n{SECRET}\n'); unlock.chmod(0o600)
+    proc = run(data, '--no-login', '--unlock-file', str(unlock), env={'TQ_ARENA_OPS': '1', 'HOME': str(tmp_path)})
+    try:
+        with httpx.Client(base_url=proc.url, timeout=30) as client:
+            assert let_through(client) == {}
+            assert client.put('/api/config', json={}, headers=FROM_THE_NETWORK).headers['x-arena-sign-in'] == '1'  # the page offers the sign-in
+            assert folder_chat(client, tmp_path, FROM_THE_NETWORK) == [403, 403]
+            assert client.put('/api/config', json={'engines': []}).status_code == 200  # the person at this computer
+            signed = client.post('/api/auth/login', json={'username': USER, 'password': SECRET}, headers=FROM_THE_NETWORK)
+            assert signed.status_code == 200, signed.text
+            headers = FROM_THE_NETWORK | {'X-Arena-CSRF': signed.json()['csrf']}
+            assert client.put('/api/config', json={'engines': []}, headers=headers).status_code == 200  # the owner at another computer
+    finally:
+        proc.terminate(); proc.wait(timeout=20)
+
+
+def test_the_owner_behind_a_proxy_keeps_every_route(tmp_path):
+    data = tmp_path / 'data'
+    CredentialVault(data / 'config.json').setup(USER, SECRET, {'engines': []})
+    proc = run(data, '--production', env={'TQ_ARENA_OPS': '1', 'HOME': str(tmp_path)})
+    proxy = {'Host': 'arena.example', 'Origin': 'https://arena.example', 'X-Forwarded-For': '192.0.2.77', 'X-Forwarded-Proto': 'https'}
+    try:
+        with httpx.Client(base_url=proc.url, timeout=30) as client:
+            assert client.put('/api/config', json={'engines': []}, headers=proxy).status_code == 401
+            signed = client.post('/api/auth/login', json={'username': USER, 'password': SECRET}, headers=proxy)
+            assert signed.status_code == 200, signed.text
+            proxy |= {'X-Arena-CSRF': signed.json()['csrf'], 'Cookie': 'arena_session=' + signed.cookies['arena_session']}
+            assert client.put('/api/config', json={'engines': []}, headers=proxy).status_code == 200
+            closed = {f'{m} {p}' for m, p in HOST_ROUTES} - set(let_through(client, proxy))
+            assert closed == {'POST /api/team/users/x/disable'}  # its own answer to an account that does not exist
+    finally:
+        proc.terminate(); proc.wait(timeout=20)
+
+
+# Writes that are open to everybody who may use this tqArena: chats, Rooms, documents and the task board. A new route is
+# either guarded with local_owner.host_routes or added here with a reason.
+OPEN_WRITES = {
+    '/api/ui': 'does nothing', '/api/runs/{rid}/cancel': 'chat', '/api/chat': 'chat; a project folder is checked in the route', '/api/sessions/{sid}/settings': 'the folder is checked in the route',
+    '/api/rooms/{rid}/task': 'task board; a container is checked in the route', '/api/rooms/{rid}/settings': 'the runner is checked in the route',
+    '/api/auth/login': 'signs in', '/api/auth/session': 'signs out', '/api/auth/password': 'asks for the old password', '/api/workspace/memory-approvals': 'task board',
+    '/node/v1/poll': 'has its own key',
+}
+OPEN_AREAS = ('/api/sessions', '/api/attachments', '/api/rooms', '/api/knowledge', '/api/workspace/bindings', '/api/workspace/{kind}', '/api/workspace/project-memory/import', '/api/documents',
+              '/api/compare', '/api/loom/chats', '/api/auth/mfa', '/agent/', '/v1/', '/mock/', '/api/claim', '/api/release', '/api/wait', '/api/observe', '/api/bump', '/api/cancel', '/api/renew', '/api/task/{op}')
+
+
+def test_every_new_route_that_writes_decides_who_may_use_it():
+    from tq_arena import server
+
+    def walk(routes):
+        for route in routes:
+            inner = getattr(route, 'original_router', None)
+            yield from walk(inner.routes) if inner is not None else [route]
+
+    guarded, undecided = set(), []
+    for route in walk(server.app.routes):
+        if any(getattr(d.dependency, 'host_owner', False) for d in getattr(route, 'dependencies', [])):
+            guarded.add(route.path)
+        elif (getattr(route, 'methods', None) or set()) - {'GET', 'HEAD'} and route.path not in OPEN_WRITES and not route.path.startswith(OPEN_AREAS):
+            undecided.append(route.path)
+    assert undecided == []
+    assert {'/api/config', '/api/changes/commit', '/api/copies', '/api/loom/local-agents/connect', '/api/setup/sessions/{sid}/apply'} <= guarded

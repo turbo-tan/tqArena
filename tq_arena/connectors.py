@@ -10,6 +10,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 
 from .provider import ProviderError
+from .local_owner import host_routes
 from .team import CURRENT
 
 
@@ -331,7 +332,7 @@ class Connectors:
 
 def install(server):
     manager = Connectors(server)
-    router = APIRouter()
+    router, host = APIRouter(), host_routes(server)
     router.add_api_websocket_route("/api/connectors/ws", manager.socket)
 
     @router.get("/api/client-sessions")
@@ -370,7 +371,7 @@ def install(server):
             "arena_traces": traces,
         }
 
-    @router.post("/api/client-sessions/{sid}/commands", status_code=202)
+    @router.post("/api/client-sessions/{sid}/commands", status_code=202, dependencies=host)
     async def command(sid: str, req: Request):
         body = await server.json_object(req)
         if set(body) - {"action", "text"}:

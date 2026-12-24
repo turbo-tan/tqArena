@@ -66,7 +66,7 @@ def apps(tmp_path, monkeypatch):
 @pytest.fixture
 def client(apps, tmp_path):
     store, app, member = DuckDBStore(tmp_path / "chats.db"), FastAPI(), []
-    agent_sessions.install(SimpleNamespace(app=app, get_store=lambda: store, load_config=lambda: {}, team_manager=SimpleNamespace(current_user=lambda: member and member[0])))
+    agent_sessions.install(SimpleNamespace(app=app, vault=SimpleNamespace(configured=True), get_store=lambda: store, load_config=lambda: {}, team_manager=SimpleNamespace(current_user=lambda: member and member[0])))
     with TestClient(app) as c:
         yield SimpleNamespace(http=c, store=store, member=member, folder=str(apps.project))
     store.close()

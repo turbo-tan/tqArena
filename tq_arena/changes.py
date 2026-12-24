@@ -18,6 +18,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from . import agent_tools
+from .local_owner import host_routes
 
 MAX_FILES = 500
 MAX_DIFF = 200_000
@@ -239,7 +240,7 @@ class PullRequest(Folder):
 
 
 def install(server):
-    router, writing = APIRouter(prefix="/api/changes"), asyncio.Lock()
+    router, writing = APIRouter(prefix="/api/changes", dependencies=host_routes(server, "The changes of a folder need the owner's account")), asyncio.Lock()
 
     async def work(action, folder, *args):
         if server.team_manager.current_user():

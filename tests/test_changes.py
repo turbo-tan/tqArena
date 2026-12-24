@@ -40,7 +40,7 @@ def repo(tmp_path, monkeypatch):
 @pytest.fixture
 def call(repo):
     app, member = FastAPI(), []
-    changes.install(SimpleNamespace(app=app, team_manager=SimpleNamespace(current_user=lambda: member and member[0])))
+    changes.install(SimpleNamespace(app=app, vault=SimpleNamespace(configured=True), team_manager=SimpleNamespace(current_user=lambda: member and member[0])))
     with TestClient(app) as http:
         def send(path="", status=200, /, folder=repo, **body):
             values = {"folder": str(folder), **body}

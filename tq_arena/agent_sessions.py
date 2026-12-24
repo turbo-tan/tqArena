@@ -22,6 +22,7 @@ from urllib.parse import unquote, urlsplit
 from fastapi import APIRouter, HTTPException
 
 from . import agent_tools, chat_settings
+from .local_owner import host_routes
 
 HEAD_BYTES, TAIL_BYTES = 256 * 1024, 64 * 1024
 MAX_LINE = 4 * 1024 * 1024       # a longer line holds pictures or a tool result, never something that was typed
@@ -363,7 +364,7 @@ def shown(session):
 
 
 def install(server):
-    router = APIRouter(prefix="/api/agent-sessions")
+    router = APIRouter(prefix="/api/agent-sessions", dependencies=host_routes(server, "Old sessions need the owner's account"))
 
     def owner():
         # The sessions are files of the person who runs tqArena, so only the owner may see them.

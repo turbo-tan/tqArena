@@ -207,6 +207,7 @@ catch(error){{problem.textContent=error.message;problem.hidden=false;}}}};
 def install(server):
     if not enabled():
         return None
+    from .local_owner import host_routes  # it needs auth.py, which needs this module
     ops = Ops(server)
     router = APIRouter()
 
@@ -258,7 +259,7 @@ def install(server):
     async def tasks_md():
         return reply(200, ops.store.ops_board_md(), "text/plain; charset=utf-8")
 
-    @router.post("/api/machines")  # owner action (needs the login like any other Arena write); not a slots.py route
+    @router.post("/api/machines", dependencies=host_routes(server))  # owner action (needs the login like any other Arena write); not a slots.py route
     async def add_machine(req: Request):
         try:
             d = json.loads((await req.body())[:4096] or b"{}")

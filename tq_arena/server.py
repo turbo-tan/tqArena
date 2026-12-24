@@ -28,6 +28,7 @@ from . import agent_sessions, agent_tools, changes, chat_copy, chat_settings, im
 from .tools import WEB_SEARCH_SCHEMA, MCPPool, site_icon, web_search
 from .vault import CredentialVault, VaultUnavailable
 from .auth import install_auth
+from .local_owner import enable as enable_no_login, host_routes
 from .credentials import resolve as resolve_credential, validate_ref
 from .link_fetch import fetch_public_link, page_text, MAX_LINK_TEXT
 from .prompts import answer_without_tools, assistant_prompt, user_instructions
@@ -80,6 +81,7 @@ if TEST_MODE:
 pool = MCPPool()
 store = None
 active_runs = {}
+HOST = host_routes(sys.modules[__name__])
 MAX_ATTACHMENTS = 20 * 1024 * 1024
 
 
@@ -418,7 +420,7 @@ async def config():
     return result
 
 
-@app.put("/api/config")
+@app.put("/api/config", dependencies=HOST)
 async def put_config(req: Request):
     try:
         before = {s["id"] for s in load_config().get("mcp_servers", [])}
@@ -483,7 +485,7 @@ async def suggest_engine():
     return {"name": "tqLLM", "base_url": f"http://{host}:8086/v1"}
 
 
-@app.post("/api/engines/test")
+@app.post("/api/engines/test", dependencies=HOST)
 async def test_engine(req: Request):
     eng = await json_object(req)
     eng = eng.get("engine", eng)
@@ -640,17 +642,17 @@ async def write_profile(req, profile_id=None):
     return value
 
 
-@app.post("/api/profiles", status_code=201)
+@app.post("/api/profiles", status_code=201, dependencies=HOST)
 async def create_profile(req: Request):
     return await write_profile(req)
 
 
-@app.put("/api/profiles/{profile_id}")
+@app.put("/api/profiles/{profile_id}", dependencies=HOST)
 async def update_profile(profile_id: str, req: Request):
     return await write_profile(req, profile_id)
 
 
-@app.delete("/api/profiles/{profile_id}")
+@app.delete("/api/profiles/{profile_id}", dependencies=HOST)
 async def delete_profile(profile_id: str):
     rows = load_profiles()
     if not any(x["id"] == profile_id for x in rows):
@@ -701,7 +703,7 @@ async def workspaces_list():
     return {"ok": True, "default": usual, "workspaces": folders}
 
 
-@app.post("/api/tools/images/check")
+@app.post("/api/tools/images/check", dependencies=HOST)
 async def image_check(req: Request):
     """Can the picture server make pictures? Body {"address": ...} tries that address; without it, the saved setting."""
     p = await json_object(req)
@@ -728,7 +730,7 @@ async def read_site_icon(host: str):
     return Response(icon[0], media_type=icon[1], headers=headers) if icon else Response(status_code=204, headers=headers)
 
 
-@app.post("/api/tools/web-search/test")
+@app.post("/api/tools/web-search/test", dependencies=HOST)
 async def search_test(req: Request):
     p = await json_object(req)
     cfg = p.get("config") or load_config().get("web_search", {})
@@ -745,7 +747,7 @@ async def search_test(req: Request):
         raise HTTPException(502, str(exc)) from exc
 
 
-@app.post("/api/tools/{sid}/restart")
+@app.post("/api/tools/{sid}/restart", dependencies=HOST)
 async def restart_tool(sid: str):
     if not any(s["id"] == sid for s in load_config().get("mcp_servers", [])):
         raise HTTPException(404, "Unknown MCP server")
@@ -1528,7 +1530,7 @@ def _complete_pending_tools(store, sid, pid, parent, calls, status):
 
 @app.post("/api/chat")
 async def chat(req: Request):
-    return await _chat(await req.json())
+    return await _chat(chat_settings.with_folder(req, await req.json(), HOST))
 
 
 @app.websocket("/api/chat/ws")
@@ -1537,7 +1539,7 @@ async def chat_ws(ws: WebSocket):
     # site, so a 7th window's fetch stream waited for another window to finish; WebSockets are not held to that.
     await ws.accept()
     try:
-        res = await _chat(json.loads(await ws.receive_text()))
+        res = await _chat(chat_settings.with_folder(ws, json.loads(await ws.receive_text()), HOST))
     except HTTPException as exc:
         await ws.send_text(json.dumps({"http_error": exc.status_code, "detail": exc.detail}))
         await ws.close()
@@ -2270,7 +2272,6 @@ from . import engine as engine_module
 local_engine = engine_module.install(_sys.modules[__name__])
 
 
-
 def startup_problem():
     """What stops this machine or data directory from running Arena, in one line; None when all is well."""
     import subprocess
@@ -2328,9 +2329,8 @@ def main():
     if os.environ.get("TQ_ARENA_REQUIRE_AUTH") == "1" and not protected:
         ap.error(f"Production mode requires a credential vault in {DATA}. Run tqarena --init-vault first.")
     if args.no_login:
-        from .local_owner import enable
         try:
-            user = enable(app, vault, args.unlock_file)
+            user = enable_no_login(app, vault, args.unlock_file)
         except ValueError as exc:
             ap.error(str(exc))
         print(f"Sign-in free mode: vault unlocked for {user}; every request without its own session acts as the owner")

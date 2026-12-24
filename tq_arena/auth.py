@@ -101,6 +101,8 @@ def session_response(req, token, csrf):
 
 
 def install_auth(app, vault, default_config, pool, load_config, busy, team_manager=None):
+    from .local_owner import host_routes  # it needs this module
+    host = host_routes(team_manager.s) if team_manager else []
     login_failures = {}
     auth_slots = asyncio.Semaphore(2)
     app.add_middleware(WebSocketAccess, vault=vault)
@@ -151,7 +153,7 @@ def install_auth(app, vault, default_config, pool, load_config, busy, team_manag
         return {"configured": configured, "credentials_require_vault": os.environ.get("TQ_ARENA_TEST_MODE") != "1", "authenticated": bool(session), "username": user['username'] if user else vault.envelope().get("username", ""), "role":user['role'] if user else 'owner', "user_id":user['id'] if user else 'owner', "max_tokens":user.get('max_tokens',2048) if user else None, "csrf": session["csrf"] if session else None}
 
 
-    @app.post("/api/auth/setup")
+    @app.post("/api/auth/setup", dependencies=host)
     async def auth_setup(req: Request):
         if busy():
             raise HTTPException(409, "Finish or stop active runs before vault setup")
@@ -219,7 +221,7 @@ def install_auth(app, vault, default_config, pool, load_config, busy, team_manag
         return session_response(req, token, csrf)
 
 
-    @app.post("/api/auth/lock")
+    @app.post("/api/auth/lock", dependencies=host)
     async def auth_lock():
         if busy():
             raise HTTPException(409, "Finish or stop active runs before locking")

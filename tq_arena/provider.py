@@ -18,6 +18,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from .prompts import assistant_prompt
+from .local_owner import host_routes
 from .store import validate_params, validate_import_message
 
 DEFAULT = {
@@ -955,7 +956,7 @@ class ProviderManager:
 
 def install(server):
     manager = ProviderManager(server)
-    router = APIRouter()
+    router, host = APIRouter(), host_routes(server)
 
     def owner_ready():
         manager.ready()
@@ -979,7 +980,7 @@ def install(server):
     async def get_config():
         return manager.config()
 
-    @router.put("/api/provider/config")
+    @router.put("/api/provider/config", dependencies=host)
     async def put_config(req: Request):
         owner_ready()
         try:
@@ -996,14 +997,14 @@ def install(server):
             ]
         }
 
-    @router.post("/api/provider/keys", status_code=201)
+    @router.post("/api/provider/keys", status_code=201, dependencies=host)
     async def new_key(req: Request):
         try:
             return manager.create_key(await req.json())
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @router.delete("/api/provider/keys/{kid}")
+    @router.delete("/api/provider/keys/{kid}", dependencies=host)
     async def revoke_key(kid: str):
         owner_ready()
         row = next(
@@ -1016,7 +1017,7 @@ def install(server):
         server.get_store().control_put("api_keys", row["digest"], row)
         return {"ok": True}
 
-    @router.post("/api/provider/profiles/{pid}/verify-tools")
+    @router.post("/api/provider/profiles/{pid}/verify-tools", dependencies=host)
     async def verify(pid: str):
         try:
             return await manager.verify_tools(pid)
@@ -1038,7 +1039,7 @@ def install(server):
     async def moderator_get():
         return server.moderator.config()
 
-    @router.put("/api/moderator")
+    @router.put("/api/moderator", dependencies=host)
     async def moderator_put(req: Request):
         owner_ready()
         try:
@@ -1046,7 +1047,7 @@ def install(server):
         except (ValueError, TypeError) as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @router.post("/api/moderator/test")
+    @router.post("/api/moderator/test", dependencies=host)
     async def moderator_test(req: Request):
         owner_ready()
         body = await server.json_object(req)

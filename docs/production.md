@@ -32,6 +32,10 @@ without a login. It then answers only at localhost, IP addresses and local names
 (`box`, `box.local`, `box.lan`), so that a web page cannot reach it under its own
 name. Add other names with `TQ_ARENA_ALLOWED_HOSTS=arena.example.com,other.example.com`.
 
+Without a sign-in, other computers can chat but not change the settings, make keys, open project folders or run code.
+For those, open tqArena at localhost on the computer where it runs, or sign in as the owner. The same holds for
+`--no-login`. A container counts as another computer: make its vault with `--init-vault` as shown below.
+
 ### Start at boot (Linux)
 
 Save as `~/.config/systemd/user/tq-arena.service`, with your own paths:

@@ -10,6 +10,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, Request
 
 from .workspace import ValidatedRoute, identifiers, text
+from .local_owner import host_routes
 
 
 class WorkspaceExtras:
@@ -125,7 +126,7 @@ class WorkspaceExtras:
 
 def install(server):
     extras=WorkspaceExtras(server)
-    router=APIRouter(route_class=ValidatedRoute)
+    router,host=APIRouter(route_class=ValidatedRoute),host_routes(server)
 
     @router.get('/api/media/capabilities')
     async def capabilities():
@@ -133,22 +134,22 @@ def install(server):
         if server.team_manager.current_user():result['python']=False;result['python_image']=''
         return result
 
-    @router.post('/api/code/executions')
+    @router.post('/api/code/executions', dependencies=host)
     async def python(req:Request):return await extras.execute_python(await req.json())
 
     @router.get('/api/schedules')
     async def schedules():return {'items':extras.workspace.records('schedules'),'notifications':extras.workspace.records('notifications')[:20]}
 
-    @router.post('/api/schedules',status_code=201)
+    @router.post('/api/schedules',status_code=201, dependencies=host)
     async def create(req:Request):return extras.save_schedule(await req.json())
 
-    @router.put('/api/schedules/{ident}')
+    @router.put('/api/schedules/{ident}', dependencies=host)
     async def update(ident:str,req:Request):return extras.save_schedule(await req.json(),ident)
 
-    @router.post('/api/schedules/{ident}/run',status_code=202)
+    @router.post('/api/schedules/{ident}/run',status_code=202, dependencies=host)
     async def run(ident:str):return extras.trigger(ident)
 
-    @router.post('/api/schedules/{ident}/stop')
+    @router.post('/api/schedules/{ident}/stop', dependencies=host)
     async def stop(ident:str):
         item=extras.workspace.get('schedules',ident)
         item['enabled']=False
@@ -157,7 +158,7 @@ def install(server):
         if task:task.cancel();await asyncio.gather(task,return_exceptions=True)
         return {'ok':True}
 
-    @router.delete('/api/schedules/{ident}')
+    @router.delete('/api/schedules/{ident}', dependencies=host)
     async def delete(ident:str):
         if ident in extras.tasks:raise HTTPException(409,'Stop the schedule before deleting it')
         extras.workspace.delete('schedules',ident)

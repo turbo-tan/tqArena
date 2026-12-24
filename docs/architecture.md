@@ -72,6 +72,11 @@ Rooms, settings, documents, workspace; vanilla JS, vendored marked / DOMPurify /
   vault (`--init-vault`), an owner login, 8-hour sessions and a CSRF header on every write; cross-origin writes and
   sockets are refused. `--no-login` opens a vault-protected Arena without sign-in on a trusted machine (unlock file
   `~/.config/tq-arena/unlock`, mode 600).
+- Without a sign-in (no vault, or the owner session that `--no-login` adds), routes that change the settings, hand out
+  keys, or read and run things on this computer answer only when the client and the `Host` header are loopback. Chats,
+  Rooms and the task board stay open to whoever reaches the port. An owner who signs in is served from everywhere.
+  The guard is `local_owner.host_routes(server)`; `tests/test_public_security.py` fails for a new writing route that has
+  neither the guard nor an entry in its list.
 - Secrets (engine keys, MCP headers/env) are encrypted in the vault, masked on reload and never put in profiles.
 - Accounts (`team.py`): owner-managed member and viewer roles, explicit engine and tool grants, private data; resource
   checks fail closed (`access.py`). MFA is TOTP with one-use recovery codes.

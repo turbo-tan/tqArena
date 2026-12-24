@@ -20,6 +20,7 @@ from starlette.responses import FileResponse, JSONResponse
 from starlette.routing import Match
 
 from .access import Principal
+from .local_owner import host_routes
 from .store import DuckDBStore
 from .vault import VaultUnavailable
 from .workspace import ValidatedRoute
@@ -297,7 +298,7 @@ class TeamContext:
 
 def install(server):
     manager=server.team_manager
-    router=APIRouter(route_class=ValidatedRoute)
+    router,host=APIRouter(route_class=ValidatedRoute),host_routes(server)
     def owner():
         actor=CURRENT.get()
         if not server.vault.configured or not actor or actor.role!='owner':raise HTTPException(403,'Sign in as the owner')
@@ -307,10 +308,10 @@ def install(server):
         owner()
         return {'users':[manager.public(u) for u in manager.raw().control_list('team_users',1000)]}
 
-    @router.post('/api/team/users',status_code=201)
+    @router.post('/api/team/users',status_code=201, dependencies=host)
     async def create(req:Request):owner();return await manager.create(await req.json())
 
-    @router.post('/api/team/users/{ident}/disable')
+    @router.post('/api/team/users/{ident}/disable', dependencies=host)
     async def disable(ident:str):owner();return await manager.disable(ident)
 
     @router.delete('/api/auth/session')

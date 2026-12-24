@@ -11,6 +11,7 @@ import uuid
 
 import httpx
 from . import memory_providers
+from .local_owner import host_routes
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -479,7 +480,7 @@ class Workspace:
 
 def install(server):
     workspace=Workspace(server)
-    router=APIRouter(route_class=ValidatedRoute)
+    router,host=APIRouter(route_class=ValidatedRoute),host_routes(server)
 
     async def body(req):
         try:return await req.json()
@@ -557,7 +558,7 @@ def install(server):
             raise ValueError('A project and JSONL session are required')
         return workspace.import_decisions(value['project'], value['session'])
 
-    @router.post('/api/workspace/project-memory/import-moraine')
+    @router.post('/api/workspace/project-memory/import-moraine', dependencies=host)
     async def import_moraine(req: Request):
         from .moraine_import import import_project
 

@@ -22,6 +22,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+from .local_owner import host_routes
 from .workspace import ValidatedRoute
 
 MAX_FILE_BYTES = 20 * 1024 * 1024
@@ -1141,7 +1142,7 @@ class Documents:
 
 def install(server):
     documents = Documents(server)
-    router = APIRouter(route_class=ValidatedRoute)
+    router, host = APIRouter(route_class=ValidatedRoute), host_routes(server)
     stream_headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 
     async def body(req):
@@ -1232,7 +1233,7 @@ def install(server):
     async def get_categories():
         return {"categories": documents.categories()}
 
-    @router.put("/api/documents/categories")
+    @router.put("/api/documents/categories", dependencies=host)
     async def put_categories(req: Request):
         value = await body(req)
         return {"categories": documents.save_categories(value.get("categories") if isinstance(value, dict) else value)}
@@ -1241,7 +1242,7 @@ def install(server):
     async def get_settings(refresh: bool = False):
         return await documents.settings(refresh, live=True)
 
-    @router.put("/api/documents/settings")
+    @router.put("/api/documents/settings", dependencies=host)
     async def put_settings(req: Request):
         return await documents.save_settings(await body(req))
 

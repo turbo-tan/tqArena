@@ -50,7 +50,16 @@ try:
     docker('volume', 'create', volume)
     start(bootstrap=True)
     assert docker('exec', name, 'id', '-u') == '10001'
-    csrf = api('/api/auth/setup', {'username': 'owner', 'password': password})['csrf']
+    # without a password only the container itself may set one: a request through the published port comes from the network
+    owner = {'username': 'owner', 'password': password}
+    try:
+        api('/api/auth/setup', owner)
+        raise AssertionError('The network must not set the first password')
+    except urllib.error.HTTPError as exc:
+        assert exc.code == 403
+    docker('exec', '-e', 'OWNER=' + json.dumps(owner), name, 'python', '-c',
+           "import os, urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:7860/api/auth/setup', data=os.environ['OWNER'].encode(), headers={'Content-Type': 'application/json'}))")
+    csrf = api('/api/auth/login', owner)['csrf']
     assert api('/api/provider/config')['enabled'] is False
     assert api('/api/provider/keys') == {'keys': []}
     plugin = opener.open(url + '/api/provider/opencode-plugin', timeout=10).read().decode()

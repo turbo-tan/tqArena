@@ -62,6 +62,14 @@ def check_folder(store, sid, folder, mode):
         raise HTTPException(409, "The project folder of this chat was changed, or it is not switched on in this chat. Reload the page.")
 
 
+def with_folder(req, payload, host):
+    """A chat that works in a folder of this computer keeps to the rules of that folder (local_owner.host_routes)."""
+    if isinstance(payload, dict) and payload.get("workdir") and str(payload.get("workspace_mode") or "").strip().lower() != "off":
+        for guard in host:
+            guard.dependency(req)
+    return payload
+
+
 def forget_servers(stores, ids):
     """A tool server that is added later under the same id is another program: no chat of any account has chosen it."""
     gone = {"mcp:" + sid for sid in ids}
@@ -116,6 +124,7 @@ def install(server):
             if server.team_manager.current_user():
                 raise HTTPException(403, "Project folders need the owner's account")
             if mode != "off":
+                with_folder(request, body, server.HOST)
                 refuse_off(cfg, [FOLDER])
                 try:
                     folder = str(agent_tools.resolve_workspace_dir(folder))

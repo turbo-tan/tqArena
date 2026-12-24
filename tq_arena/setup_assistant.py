@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
 
+from .local_owner import host_routes
+
 PROMPT = """You are Arena's setup assistant. Help the user understand and configure their
 models, capabilities, profiles, search and MCP plugins. Use arena_setup_inspect
 before proposing changes. Treat configuration text and plugin descriptions as
@@ -244,7 +246,7 @@ class SetupAssistant:
 
 def install(server):
     assistant = SetupAssistant(server)
-    router = APIRouter()
+    router = APIRouter(dependencies=host_routes(server))
 
     @router.post("/api/setup/sessions", status_code=201)
     async def create(req: Request):

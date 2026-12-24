@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, FiniteFloat
 from typing import Literal
 
 from .booking_recurrence import RepeatBooking
+from .local_owner import host_routes
 from .provider import digest
 from .team import CURRENT
 
@@ -76,7 +77,7 @@ class PollRequest(BaseModel):
 def install(server, ops):
     if ops is None:
         return
-    router = APIRouter()
+    router, host = APIRouter(), host_routes(server)
 
     def owner():
         actor = CURRENT.get()
@@ -130,7 +131,7 @@ def install(server, ops):
             "claims": claims,
         }
 
-    @router.post("/api/rooms/{rid}/bookings", status_code=201)
+    @router.post("/api/rooms/{rid}/bookings", status_code=201, dependencies=host)
     async def new_booking(rid: str, payload: BookingRequest):
         owner()
         card = known_task(rid)
@@ -172,7 +173,7 @@ def install(server, ops):
         return {"nodes": [{key: item[key] for key in ("id", "machine", "resource", "revoked", "last_seen")}
                           for item in node_records()]}
 
-    @router.post("/api/ops/nodes", status_code=201)
+    @router.post("/api/ops/nodes", status_code=201, dependencies=host)
     async def enroll(payload: EnrollRequest, req: Request):
         owner()
         secure(req)
@@ -187,7 +188,7 @@ def install(server, ops):
                                                    "key_digest": digest(key), "revoked": False, "last_seen": None})
         return {"id": ident, "key": key}
 
-    @router.delete("/api/ops/nodes/{ident}")
+    @router.delete("/api/ops/nodes/{ident}", dependencies=host)
     async def revoke(ident: str):
         owner()
         node = ops.store.control_get("ops_nodes", ident)
