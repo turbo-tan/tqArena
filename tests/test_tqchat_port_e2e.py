@@ -1,4 +1,4 @@
-"""tqChat fixes from tqserve (tanllm f321aacac, 8dd4fbe42) ported to the Arena page: image prep before upload,
+"""tqChat fixes from tqserve ported to the Arena page: image prep before upload,
 code-block Download, and nested fences in artifact extraction."""
 import pytest
 from playwright.sync_api import expect

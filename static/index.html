@@ -453,7 +453,7 @@ function download(content, name, type) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-// Same rule as tqserve's tqChat (tanllm f321aacac): the engine decodes JPEG/PNG/GIF/BMP only, so other image types
+// Same rule as tqserve's tqChat: the engine decodes JPEG/PNG/GIF/BMP only, so other image types
 // (WebP, HEIC, ...) are re-encoded as JPEG, and anything over 2048 px or 2 MiB is scaled to 2048 px on its long side.
 const IMAGE_MAX_DIM = 2048, IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 const ENGINE_IMAGE = /^image\/(jpeg|png|gif|bmp)$/i;
@@ -1418,7 +1418,7 @@ function extractArtifact(text) {
   if (raw) return raw;
   for (const m of [
     // a fence closes only on a run of at least as many backticks (CommonMark), so a ````markdown block that
-    // quotes a ```mermaid block is one block, not two half blocks (tanllm 8dd4fbe42)
+    // quotes a ```mermaid block is one block, not two half blocks
     ...String(text || "").matchAll(/^(`{3,})([\w-]*)[^\n]*\n([\s\S]*?)(?:^\1`*[ \t]*$|(?![\s\S]))/gm),
   ].map((m) => [m[0], m[2], m[3]]).reverse()) {
     if (m[1].toLowerCase() === "svg" || /^\s*<svg(?:\s|>)/i.test(m[2]))

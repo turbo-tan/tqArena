@@ -16,7 +16,7 @@ import subprocess
 from mcp.server.mcpserver import MCPServer
 
 # The fleet lives outside the repo: MACHINE_INFO_FILE (default ~/.config/tqarena/machine-info.json), e.g.
-# {"77": {"host": "10.0.0.77", "role": "RTX 3090 24 GB"}, "188": {"host": "10.0.0.188", "role": "this host", "local": true}}
+# {"gpu-box": {"host": "192.0.2.20", "role": "GPU server"}, "desk": {"host": "192.0.2.10", "role": "this host", "local": true}}
 _FILE = os.path.expanduser(os.environ.get("MACHINE_INFO_FILE", "~/.config/tqarena/machine-info.json"))
 _FLEET = json.load(open(_FILE)) if os.path.isfile(_FILE) else {}
 MACHINES = {k: (v["host"], v.get("role", "")) for k, v in _FLEET.items()}
@@ -29,7 +29,7 @@ COMMANDS = [
     ("disk", ["df", "-h", "/"]),
     ("os", ["sh", "-c", "uname -srm; grep -E '^PRETTY_NAME' /etc/os-release"]),
 ]
-GUIDE = os.path.expanduser("~/code/tanllm")
+GUIDE = os.path.expanduser(os.environ.get("MACHINE_INFO_TQLLM", "~/code/tqllm"))  # a copy of the tqLLM repository
 
 mcp = MCPServer("machine-info")
 
@@ -54,7 +54,7 @@ def list_machines() -> str:
 @mcp.tool()
 def machine_info(host: str) -> str:
     """Hardware of one fleet machine: GPU name, VRAM total / used, driver, RAM, CPU, cores, free disk, OS.
-    host: a machine id from list_machines ("188", "77", "231", "44", "55")."""
+    host: a machine id from list_machines, for example "gpu-box"."""
     key = host.strip().split(".")[-1]
     if key not in MACHINES:
         return f"unknown machine '{host}'; known: {', '.join(MACHINES)}"
@@ -68,7 +68,7 @@ def machine_info(host: str) -> str:
 @mcp.tool()
 def tqllm_setup_guide() -> str:
     """tqLLM's guide to picking a model and flags for a GPU (16 / 24 / 32 GB, GB10, Mac), with measured speeds."""
-    for ref in ("public/main", "HEAD"):
+    for ref in ("origin/main", "HEAD"):
         r = subprocess.run(["git", "-C", GUIDE, "show", f"{ref}:docs/guides/choose-your-setup.md"],
                            capture_output=True, text=True, timeout=20)
         if r.returncode == 0:
