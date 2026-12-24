@@ -127,6 +127,12 @@ server {
 }
 ```
 
+Wrong passwords count for each address. tqArena reads the address of a visitor from `X-Forwarded-For` only when the
+request comes from this computer (127.0.0.1). For a proxy at another address, or in front of a container, name that
+address: `FORWARDED_ALLOW_IPS=172.18.0.1`. Never use `*`: then everybody can write an address of their choice. Without
+this setting all visitors behind that proxy share one address and its number of tries; a browser that signed in before
+keeps tries of its own.
+
 "Cross-origin writes are not allowed" at sign-in means the proxy changed `Host`.
 Notebooks run code on the Arena host as the Arena account. The signed-in owner can
 use them through the proxy; member and viewer accounts cannot.

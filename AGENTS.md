@@ -141,7 +141,7 @@ Remote engines (e.g. on a GPU box): prefer an SSH tunnel `ssh -N -L 8080:127.0.0
 | `tq_arena/presence.py` | Which agent listens, has received a message, is answering (`static/ui/presence.js`) |
 | `tq_arena/doctor.py` | `tqarena doctor`: checks the installation, the models and the agents; changes nothing |
 | `tq_arena/startup.py` | Steps of the `tqarena` command before the server runs: create the vault, https files |
-| `tq_arena/auth.py`, `vault.py`, `team.py`, `mfa.py`, `access.py`, `local_owner.py` | Login, CSRF, vault, accounts, MFA, fail-closed access policy, `--no-login` |
+| `tq_arena/auth.py`, `login_limits.py`, `vault.py`, `team.py`, `mfa.py`, `access.py`, `local_owner.py` | Login, CSRF, vault, accounts, MFA, fail-closed access policy, `--no-login` |
 | `tq_arena/provider.py`, `connectors.py`, `provider_bridge.py`, `codex_provider.py`, `claude_provider.py` | Arena as a provider for coding clients; client sessions; CLI-login providers |
 | `tq_arena/setup_assistant.py`, `prompts.py`, `link_fetch.py` | Setup assistant, shared system prompt, bounded link fetches |
 | `static/loom.html`, `static/calendar.html` | Tasks and agents, machine calendar; shown in the frame of the app page as tabs of Tasks |

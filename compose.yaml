@@ -7,6 +7,8 @@ services:
     environment:
       # names besides localhost and IP addresses that may reach an Arena without a login; not needed with the vault
       TQ_ARENA_ALLOWED_HOSTS: "${TQ_ARENA_ALLOWED_HOSTS:-}"
+      # address of a proxy in front of this container, so that visitors are told apart (docs/production.md)
+      FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-127.0.0.1}"
     volumes:
       - arena-data:/data
     extra_hosts:

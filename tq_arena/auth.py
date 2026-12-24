@@ -3,13 +3,13 @@ import asyncio
 import hmac
 import ipaddress
 import os
-import time
 from http.cookies import SimpleCookie
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from . import login_limits
 from .ops import is_open_path
 from .vault import SESSION_SECONDS, VaultUnavailable
 
@@ -93,17 +93,19 @@ class WebSocketAccess:
         await self.app(scope, receive, send)
 
 
-def session_response(req, token, csrf):
+def session_response(req, token, csrf, known=None):
     response = JSONResponse({"ok": True, "csrf": csrf})
-    response.set_cookie("arena_session", token, max_age=SESSION_SECONDS, httponly=True, samesite="strict",
-                        secure=req.url.scheme == "https" or req.headers.get("origin", "").startswith("https://"))
+    for name, value, seconds in (("arena_session", token, SESSION_SECONDS), (login_limits.COOKIE, known, login_limits.COOKIE_SECONDS)):
+        if value:
+            response.set_cookie(name, value, max_age=seconds, httponly=True, samesite="strict",
+                                secure=req.url.scheme == "https" or req.headers.get("origin", "").startswith("https://"))
     return response
 
 
-def install_auth(app, vault, default_config, pool, load_config, busy, team_manager=None):
+def install_auth(app, vault, default_config, pool, load_config, busy, team_manager):
     from .local_owner import host_routes  # it needs this module
-    host = host_routes(team_manager.s) if team_manager else []
-    login_failures = {}
+    host = host_routes(team_manager.s)
+    limits = login_limits.LoginLimits(team_manager.raw)
     auth_slots = asyncio.Semaphore(2)
     app.add_middleware(WebSocketAccess, vault=vault)
 
@@ -176,25 +178,19 @@ def install_auth(app, vault, default_config, pool, load_config, busy, team_manag
 
     @app.post("/api/auth/login")
     async def auth_login(req: Request):
-        client = req.client.host if req.client else "unknown"
-        now = time.monotonic()
-        for host in list(login_failures):
-            if login_failures[host][1] <= now:
-                login_failures.pop(host)
-        count, until = login_failures.get(client, (0, now + 60))
-        if count >= 20 or len(login_failures) >= 1024:
-            raise HTTPException(429, "Too many login attempts; retry in a minute")
         try:
             body = await req.json()
         except ValueError as exc:
             raise HTTPException(422, 'Expected valid JSON') from exc
         if not isinstance(body, dict):
             raise HTTPException(422, "Username and password are required")
-        target=client+'\0'+str(body.get('username','')).casefold()[:80]
-        target_count,target_until=login_failures.get(target,(0,now+60))
-        if target_count>=5:raise HTTPException(429,'Too many login attempts; retry in a minute')
+        name = body.get("username")
+        browser = limits.browser(req.cookies.get(login_limits.COOKIE), name)
+        tries = limits.keys(req.client.host if req.client else "unknown", name, browser)
+        if limits.blocked(tries):
+            raise HTTPException(429, "Too many login attempts; retry in a minute")
         try:
-            if auth_slots.locked():
+            if auth_slots.locked() and not browser:  # a known browser waits for its turn: guesses of others cannot keep it out
                 raise HTTPException(429, 'Authentication is busy; retry shortly')
             async with auth_slots:
                 is_member=bool(team_manager and isinstance(body.get('username'),str) and body['username'].casefold()!=vault.envelope().get('username','').casefold())
@@ -211,14 +207,13 @@ def install_auth(app, vault, default_config, pool, load_config, busy, team_manag
                         if isinstance(exc,HTTPException):raise
                         raise ValueError('Invalid verification code') from exc
         except ValueError as exc:
-            login_failures[client] = (count + 1, until)
-            login_failures[target] = (target_count + 1, target_until)
+            limits.failed(tries)
             raise HTTPException(401, "Invalid username or password") from exc
-        login_failures.pop(target, None)
+        limits.succeeded(tries)
         if not is_member:
             if team_manager:vault.set_service_unlock(any(not u['disabled'] for u in team_manager.raw().control_list('team_users',1000)))
             await pool.sync(load_config().get("mcp_servers", []))
-        return session_response(req, token, csrf)
+        return session_response(req, token, csrf, None if browser else limits.cookie(name))
 
 
     @app.post("/api/auth/lock", dependencies=host)
