@@ -6,6 +6,7 @@ from contextvars import ContextVar
 import hashlib
 import hmac
 from http.cookies import SimpleCookie
+import json
 import os
 from pathlib import Path
 import re
@@ -102,7 +103,18 @@ class TeamManager:
                 profile=copy.deepcopy(profile)
                 profile['tools']=[t for t in profile.get('tools',[]) if t in user['tool_ids']]
                 result.append(profile)
-        return result
+        return result+[p for p in self.own_profiles() if p['engine'] in user['engine_ids']]
+
+    def own_profiles(self):
+        path=self.data_dir()/'model_profiles.json'
+        return json.loads(path.read_text()) if path.exists() else []
+
+    def add_profile(self,profile):
+        """A profile that a Room made for a person. load_profiles() shows an account only its part of the owner's list, so
+        that part must never be written back as the list: an account keeps its own ones in its own folder."""
+        path=self.data_dir()/'model_profiles.json' if self.current_user() else self.s.PROFILES
+        rows=json.loads(path.read_text()) if path.exists() else []
+        self.s._atomic_json(path,rows+[profile])
 
     def require_tools(self,tools):
         user=self.current_user(True)

@@ -82,8 +82,7 @@ def _ensure_profile(server, engine, model, name):
     profile = server.validate_profile({"engine": engine, "model": model, "name": clean_name})
     profile["id"] = uuid.uuid4().hex
     profile["person"] = True  # made for a person of a Room; the lists show it apart from the profiles that somebody wrote
-    rows.append(profile)
-    server._atomic_json(server.PROFILES, rows)
+    server.team_manager.add_profile(profile)
     return profile
 
 
