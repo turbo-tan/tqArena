@@ -9,6 +9,8 @@ from contextlib import contextmanager
 
 from fastapi import APIRouter, HTTPException
 
+from .room_agents import called
+
 GAP = 20  # seconds between two wait calls of one listener
 ANSWERING = 600  # after this long without a reply it is no longer called "answering"
 NAME = re.compile(r"@([a-z0-9][a-z0-9_-]{0,39})")
@@ -33,7 +35,7 @@ class Presence:
 
     def handed_out(self, agent, events):
         """The agent's program has these events now."""
-        newest = {e["task_id"]: e["seq"] for e in events if e.get("seq") and e.get("type") in ("mention", "dm")}
+        newest = {e["task_id"]: e["seq"] for e in events if e.get("seq") and e.get("type") in ("mention", "dm", "room")}
         for room, seq in newest.items():
             key = f"{agent}:{room}"
             if seq > (self.store().control_get("loom_received", key) or {}).get("seq", 0):
@@ -44,7 +46,7 @@ class Presence:
         asked = next((m for m in reversed(messages) if m["author"] == "human" and m.get("content")), None)
         if not asked:
             return []
-        names = {direct} if direct else set(NAME.findall(asked["content"])) or {owner}
+        names = {direct} if direct else called(self.store(), asked["room"], asked) | set(NAME.findall(asked["content"])) or {owner}
         out = []
         for name in sorted(names & set(agents)):
             row = {"agent": name, "listening": agents[name]["model"] or self.listening(name), "last_seen": agents[name]["last_seen"]}

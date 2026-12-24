@@ -389,7 +389,7 @@ UI_TYPES = {"presence.js": "application/javascript", "theme.css": "text/css", "u
             "theme.js": "application/javascript", "ui.js": "application/javascript", "shell.js": "application/javascript",
             "settings.js": "application/javascript", "scene.js": "application/javascript",
             "preview.js": "application/javascript", "pictures.js": "application/javascript", "searches.js": "application/javascript",
-            "profiles.js": "application/javascript", "people.js": "application/javascript", "rooms.js": "application/javascript",
+            "profiles.js": "application/javascript", "people.js": "application/javascript", "room-agents.js": "application/javascript", "rooms.js": "application/javascript",
             "addins.js": "application/javascript", "coding.js": "application/javascript", "features.js": "application/javascript",
             "setup.js": "application/javascript", "documents.js": "application/javascript", "library.js": "application/javascript",
             "accounts.js": "application/javascript", "engine.js": "application/javascript", "tasks.js": "application/javascript", "tasks.css": "text/css",

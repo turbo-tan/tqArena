@@ -90,8 +90,8 @@ def line(event):
     if event["type"] == "task":
         text = f"task is now {event.get('state')}{where}" + (f" (by {event['by']})" if event.get("by") else "")
     else:
-        text = f"{'message' if event['type'] == 'dm' else 'mention'} from {event.get('author')}{where}: " + " ".join((event.get("excerpt") or "").split())[:300]
-    return f"#{event['id']} {text} [task {event.get('task_id')}]"
+        text = f"{'mention' if event['type'] == 'mention' else 'message'} from {event.get('author')}{where}: " + " ".join((event.get("excerpt") or "").split())[:300]
+    return f"#{event['id']} {text} [{'room' if event['type'] == 'room' else 'task'} {event.get('task_id')}]"
 
 
 def follow(board, start):

@@ -27,6 +27,7 @@ from .provider import digest
 from . import memory_providers
 from .node_bookings import booking_activity
 from .presence import Presence, install as install_presence
+from .room_agents import called, install as install_room_agents, members
 from .team import CURRENT
 from .workspace import project_slug
 from . import worker_slots
@@ -329,9 +330,11 @@ class Loom:
             author = msg.get("author")
             body = {"type": "mention", "task_id": rid, "message_id": msg["id"], "seq": msg["seq"], "author": author,
                     "excerpt": (msg.get("content") or "")[:500]}
-            targets = {n for n in names if n != author}
+            targets = {n for n in names if n != author} | called(self.store(), rid, msg)
             if card and card.get("owner") and card["owner"] != author:
                 targets.add(card["owner"])
+            if members(self.store(), rid):
+                body["type"] = "room"
             dm = self.dm_agent(rid)
             if dm and author != dm:
                 targets.add(dm)
@@ -699,15 +702,25 @@ async def v_recall(loom, agent, a):
     return {"provider": mem.name, "results": out}
 
 
+def _chat(loom, agent, room, create=False):
+    """The direct chat of this agent with the human, or a Room that has the agent as a member."""
+    if room is None:
+        return loom.dm_room(agent["agent"], create=create)
+    if not isinstance(room, str) or not loom.allowed(agent, room) or (
+            room != loom.dm_room(agent["agent"]) and agent["agent"] not in members(loom.store(), room)) or loom.store().room(room) is None:
+        raise LoomError("You are not a member of this Room", 404)
+    return room
+
+
 def v_send_message(loom, agent, a):
-    """Post in this agent's direct chat with the human (created on first use)."""
-    rid = loom.dm_room(agent["agent"], create=True)
+    """Post in this agent's direct chat with the human (created on first use), or in a Room it is a member of."""
+    rid = _chat(loom, agent, a.get("room"), create=True)
     msg = loom.comment(rid, agent["agent"], _text(a.get("body"), "body", required=True))
     return {"id": msg["id"], "seq": msg["seq"], "room": rid}
 
 
 def v_list_messages(loom, agent, a):
-    rid = loom.dm_room(agent["agent"])
+    rid = _chat(loom, agent, a.get("room"))
     if not rid:
         return {"messages": []}
     since = a.get("since_seq", 0)
@@ -743,10 +756,10 @@ TOOLS = [
     ("cancel_task", "Cancel a task with a reason.", {**WS, "task_id": S, "reason": S}, ["task_id", "reason"]),
     ("add_task_comment", "Post a comment in the task's Room (no model turn starts).", {**WS, "task_id": S, "body": S}, ["task_id", "body"]),
     ("list_task_comments", "The task Room's messages.", {**WS, "task_id": S, "since_seq": I}, ["task_id"]),
-    ("send_message", "Reply in your direct chat with the human.", {**WS, "body": S}, ["body"]),
+    ("send_message", "Reply in your direct chat with the human, or in a Room you are a member of (room: the task_id of the event).", {**WS, "body": S, "room": S}, ["body"]),
     ("remember", "Keep a note in your own memory or in the project of an owned task.", {**WS, "content": S, "context": S, "task_id": S}, ["content"]),
     ("recall", "Search memory, or search only the project of an owned task.", {**WS, "task_id": S, "query": S, "scope": {"type": "string", "enum": ["tasks", "mine", "both"]}}, ["query"]),
-    ("list_messages", "Messages of your direct chat with the human.", {**WS, "since_seq": I}, []),
+    ("list_messages", "Messages of your direct chat with the human, or of a Room you are a member of.", {**WS, "since_seq": I, "room": S}, []),
     ("claim_machine", "Claim a machine slot (Ops board) for an owned task; defaults come from the card's needs.",
      {**WS, "task_id": S, "machine": S, "resource": {"type": "string", "enum": ["gpu", "cpu"]}, "hours": {"type": "number"}}, ["task_id"]),
     ("release_machine", "Release a machine slot of an owned task with the measured result.", {**WS, "task_id": S, "claim_id": I, "note": S},
@@ -1160,4 +1173,5 @@ def install(server, rooms):
 
     server.app.include_router(router)
     install_presence(server, loom)
+    install_room_agents(server, loom, rooms)
     return loom

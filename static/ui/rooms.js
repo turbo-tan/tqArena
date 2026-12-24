@@ -46,7 +46,7 @@
   function roomTab(t){document.querySelectorAll('[data-room-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.roomTab===t)));document.querySelectorAll('[data-room-pane]').forEach(p=>p.hidden=p.dataset.roomPane!==t);}
   function roomSheet(open,tab){el('roomSetup').hidden=!open;el('roomSheetBackdrop').hidden=!open;el('roomSetupToggle').setAttribute('aria-expanded',String(!!open));if(open&&tab)roomTab(tab);}
   function segSync(){document.querySelectorAll('[data-seg-target]').forEach(b=>b.setAttribute('aria-pressed',String(el(b.dataset.segTarget).value===b.dataset.segValue)));}
-  function roomSummaryText(r){const n=r.participants.length,sp=r.settings.speakers,fu=r.settings.reply_limit,ch=r.settings.chair,sl=r.settings.synthesis?.enabled;return n+(n===1?' model':' models')+(sl?' · draft and improve':' · '+sp+(sp==1?' answers':' answer')+' each message · '+(fu==0?'no replies between models':'up to '+fu+(fu==1?' reply':' replies')+' between models'))+(ch&&ch!=='auto'?' · '+ch+' summarises':'');}
+  function roomSummaryText(r){if(!r.participants.length&&r.agents?.length)return roomAgents.summary(r);const n=r.participants.length,sp=r.settings.speakers,fu=r.settings.reply_limit,ch=r.settings.chair,sl=r.settings.synthesis?.enabled;return n+(n===1?' model':' models')+(sl?' · draft and improve':' · '+sp+(sp==1?' answers':' answer')+' each message · '+(fu==0?'no replies between models':'up to '+fu+(fu==1?' reply':' replies')+' between models'))+(ch&&ch!=='auto'?' · '+ch+' summarises':'');}
   function participantEditButton(participant) {
     return ui.iconButton('edit', 'Edit @' + participant.slug, () => people.person(participant.slug), {disabled: window.arenaAccount?.role === 'viewer'});
   }
@@ -73,7 +73,8 @@
       item.append(participantEditButton(p));
       return item;
     }));
-    if (!r.participants.length) list.replaceChildren(node('li', 'No one yet.'));
+    if (!r.participants.length && !r.agents?.length) list.replaceChildren(node('li', 'No one yet.'));
+    roomAgents.people(r, list, render);
   }
   function applyCompact(){el('roomView').classList.toggle('compact',compact);el('roomCompact').setAttribute('aria-pressed',String(compact));syncRoomMenu();}
   const status = text => {el('roomStatus').textContent = text;};
@@ -291,7 +292,7 @@
     if(!settingsDirty||switched){el('roomChair').value=r.settings.chair;el('roomSpeakers').value=r.settings.speakers;el('roomLimit').value=r.settings.reply_limit;el('roomSynthEnabled').checked=Boolean(syn.enabled);el('roomSynthDrafts').value=String(syn.drafts||3);el('roomSynthAdaptive').checked=syn.adaptive_r2!==false;el('roomSynthAnonymize').checked=syn.anonymize!==false;el('roomSynthCritic').value=syn.critic||'auto';}
     el('roomLoopToggle').setAttribute('aria-checked',String(Boolean(syn.enabled)));
     roomPlaceholder();
-    segSync();el('roomSummary').textContent=roomSummaryText(r);renderPeople(r);renderCrewPane(r,switched);renderCrewBar(r);renderRoomStart(r);
+    segSync();el('roomSummary').textContent=roomSummaryText(r);renderPeople(r);renderCrewPane(r,switched);renderCrewBar(r);renderRoomStart(r);roomAgents.watch(r);
     el('roomDelete').disabled=r.running;status(r.running?'Working...':'Ready');updateActions();
     if(!followRoom)thread.scrollTop=oldTop;latest();syncRoomMenu();
     arenaShell.sync();
@@ -321,13 +322,13 @@
       }
       if(e.type==='route')el('roomWhy').textContent+='\n'+decisionText(e.decisions);
       if(e.type==='error'||e.error)status(e.message||e.error);
-      if(e.type==='idle'||e.type==='resync'){refresh().catch(x=>status(x.message));why().catch(()=>{});}
+      if(e.type==='idle'||e.type==='resync'||e.type==='message'&&e.message.kind==='agent'){refresh().catch(x=>status(x.message));why().catch(()=>{});}
     };
     socket.onclose=()=>{if(enabled&&token===generation)setTimeout(()=>{if(enabled&&token===generation)connect().catch(x=>status(x.message));},1000);};
   }
   // The first missing step for an empty room: a reachable engine, then a model profile, then a participant.
   function roomSetupStep(r) {
-    if (r.participants.length || r.messages.length) return null;
+    if (r.participants.length || r.agents?.length || r.messages.length) return null;
     if (!cfg.engines.some(e => engineStatus[e.id]?.ok !== false)) return ['No model is connected yet. The people of a Room run on your models.', 'Connect a model', () => {
       arenaShell.go('settings', {section: 'connections'});
       openConnect();
@@ -458,7 +459,7 @@
     const needle=q.text.toLowerCase();
     const hasCrew=Object.keys(current?.settings?.crew?.roles||{}).length>0;
     const slashPool=[...ROOM_COMMANDS,...(needle.startsWith('n')||needle.startsWith('c')||needle.startsWith('l')?EXTRA_COMMANDS:[]),...(needle.startsWith('c')||hasCrew?CREW_COMMANDS:[])];
-    suggestItems=q.kind==='@'?(current?.participants||[]).filter(p=>p.slug.startsWith(needle)).map(p=>({insert:'@'+p.slug+' ',label:'@'+p.slug,hint:(p.role||'')+(p.muted?' (paused)':''),color:agentColor(p.slug)}))
+    suggestItems=q.kind==='@'?(current?.participants||[]).filter(p=>p.slug.startsWith(needle)).map(p=>({insert:'@'+p.slug+' ',label:'@'+p.slug,hint:(p.role||'')+(p.muted?' (paused)':''),color:agentColor(p.slug)})).concat(roomAgents.suggest(current,needle))
       :slashPool.filter(([c])=>c.slice(1).startsWith(needle)).map(([c,h])=>({insert:c,label:c,hint:h}));
     if(!suggestItems.length){list.hidden=true;return;}
     suggestIndex=Math.min(suggestIndex,suggestItems.length-1);

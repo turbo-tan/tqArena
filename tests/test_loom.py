@@ -621,3 +621,38 @@ def test_projects_say_whether_this_app_has_machines(arena, monkeypatch):
     monkeypatch.setenv('TQ_ARENA_OPS', '1')
     arena.restart()
     assert ok(arena.get('/api/loom/projects'))['machines'] is True
+
+
+def test_connected_agents_in_a_room(arena):
+    claude, helper, other = (agent(arena, n) for n in ('claude', 'helper', 'other'))
+    rid = arena.post('/api/rooms', {}).json()['id']
+    assert arena.put(f'/api/rooms/{rid}/agents/nobody', {}).status_code == 404
+    for name in ('claude', 'helper', 'helper'):
+        assert arena.put(f'/api/rooms/{rid}/agents/{name}', {}).status_code == 200
+    assert arena.get(f'/api/rooms/{rid}').json()['agents'] == ['claude', 'helper']
+
+    def news(a):
+        events = ok(verb(arena, a['key'], 'get_inbox'))['events']
+        ok(verb(arena, a['key'], 'mark_inbox_read'))
+        return [e['excerpt'] for e in events if e['task_id'] == rid]
+    # without a name it is for every member; no model is needed and no turn starts
+    assert arena.post(f'/api/rooms/{rid}/messages', {'content': 'hello both'}).status_code == 202
+    assert arena.get(f'/api/rooms/{rid}').json()['running'] is False
+    assert (news(claude), news(helper), news(other)) == (['hello both'], ['hello both'], [])
+    # a name: only that one
+    arena.post(f'/api/rooms/{rid}/messages', {'content': '@helper only you'})
+    assert (news(claude), news(helper)) == ([], ['@helper only you'])
+    # an agent answers in the Room; the other one hears it only by name
+    ok(verb(arena, claude['key'], 'send_message', room=rid, body='hi'))
+    assert (news(claude), news(helper)) == ([], [])
+    ok(verb(arena, claude['key'], 'send_message', room=rid, body='@helper please check'))
+    assert news(helper) == ['@helper please check']
+    said = ok(verb(arena, helper['key'], 'list_messages', room=rid))['messages']
+    assert [m['author'] for m in said] == ['human', 'human', 'claude', 'claude']
+    # who is not a member can neither read nor write
+    assert verb(arena, other['key'], 'send_message', room=rid, body='x').status_code == 404
+    assert verb(arena, other['key'], 'list_messages', room=rid).status_code == 404
+    assert httpx.delete(f'{arena.url}/api/rooms/{rid}/agents/helper').status_code == 200
+    assert verb(arena, helper['key'], 'list_messages', room=rid).status_code == 404
+    arena.post(f'/api/rooms/{rid}/messages', {'content': 'still there?'})
+    assert (news(claude), news(helper)) == (['still there?'], [])

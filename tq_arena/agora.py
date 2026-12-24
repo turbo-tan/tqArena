@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisco
 import httpx
 
 from .admission import EngineAdmission
-from . import agent_tools, crew, image_gen, synthesis
+from . import agent_tools, crew, image_gen, room_agents, synthesis
 from .chat_settings import off_tools
 from .prompts import answer_without_tools, assistant_prompt, user_instructions
 
@@ -191,7 +191,7 @@ class RoomManager:
         r = self.server.get_store().room(rid)
         if r is None:
             raise HTTPException(404, "Room not found")
-        return r | {"running": rid in self.tasks and not self.tasks[rid].done()}
+        return r | {"running": rid in self.tasks and not self.tasks[rid].done(), "agents": room_agents.members(self.server.get_store(), rid)}
 
     def emit(self, rid, event):
         loom = getattr(self.server, "loom", None)
@@ -244,6 +244,11 @@ class RoomManager:
             raise HTTPException(429, "Too many active rooms; retry when a discussion finishes")
         if len(room["messages"]) >= 2000 or sum(len(m["content"]) + len(m.get("reasoning") or "") for m in room["messages"]) >= 2000000:
             raise HTTPException(413, "Room history is full; start a new room")
+        if not synthesize and room_agents.only_agents(self.server.get_store(), room, content) and len(content) <= 100000:
+            msg = self.server.get_store().append_room_message(rid, "human", "human", content, mentions=sorted(room_agents.named(content)),
+                                                              attachments=attachments)
+            self.emit(rid, {"type": "message", "message": msg})  # the inbox of each agent; no model turn
+            return
         if not any(not p["muted"] for p in room["participants"]):
             raise HTTPException(422, "Add an unmuted participant first")
         if synthesize and room["settings"]["chair"] != "auto" and not any(p["slug"] == room["settings"]["chair"] and not p["muted"] for p in room["participants"]):

@@ -120,3 +120,5 @@ body:not(.easy) #roomView{max-width:none}
   .person-row{grid-template-columns:minmax(0,1fr)}
   #roomSetupToggle,#roomSynthTop,#roomView .room-float{display:none} /* all of them are in the Room menu, its settings or the + menu */
 }
+#roomAgentsLine{display:flex;flex-wrap:wrap;gap:4px 16px;padding:0 var(--space-3) 4px}
+#roomAgentsLine .row{display:inline-flex;flex-wrap:nowrap;gap:4px;align-items:center}

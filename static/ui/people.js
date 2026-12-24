@@ -82,7 +82,7 @@ window.people = (() => {
     keep.onchange = draw;
     const form = ui.el("form", {class: "stack", method: "dialog"},
       ui.el("p", {class: "help"}, fromChat ? "The messages of this chat are copied into the Room, and the people discuss with you. The chat itself stays." : "The people discuss your question with each other. The same model can take part twice under two names."),
-      ui.field("Room name (optional)", name, "", {id: "roomNameField"}), list, ui.el("div", {class: "row"}, add),
+      ui.field("Room name (optional)", name, "", {id: "roomNameField"}), !fromChat && roomAgents.starter(() => name.value.trim(), async id => { box.close(); await window.openArenaRoom(id); $("#roomPrompt").focus(); }), list, ui.el("div", {class: "row"}, add),
       canKeep && ui.el("label", {class: "check"}, keep, ui.el("span", {}, "Keep this as a chat with peer review ", ui.el("small", {class: "help"}, "The others comment, and the lead writes one answer."))),
       problem, ui.el("div", {class: "dialog-actions"}, ui.el("button", {onclick: () => box.close()}, "Cancel"), create));
     if (fromChat && arenaShell.isSavedChat(sessionId)) name.value = $("#chatTitle").textContent;
@@ -155,6 +155,7 @@ window.people = (() => {
     name.oninput();
     const save = ui.el("button", {class: "pri", id: "roomAdd", type: "submit", disabled: room.running}, now ? "Save" : "Add person");
     const form = ui.el("form", {class: "stack", method: "dialog"},
+      !now && roomAgents.choices(room, next => { window.showArenaRoom(next); box.close(); }),
       ui.field("Name", name, hint), model.node, settings,
       ui.field("Role (optional)", role, "The model reads it as its task in this Room."),
       now && ui.el("label", {class: "check"}, quiet, "Pause: this person does not answer"),
