@@ -15,7 +15,8 @@
   }
   smallScreen.addEventListener('change', roomPlaceholder);
   function latest(){const thread=el('roomThread');if(followRoom)thread.scrollTop=thread.scrollHeight;el('roomJump').hidden=followRoom||thread.scrollHeight<=thread.clientHeight+48;}
-  el('roomThread').addEventListener('scroll',()=>{const t=el('roomThread');followRoom=t.scrollHeight-t.clientHeight-t.scrollTop<48;latest();});
+  // Only new text moves the thread to its end. A finger moves it a few pixels at a time: any move up stops the following.
+  let lastTop=0;el('roomThread').addEventListener('scroll',()=>{const t=el('roomThread'),gap=t.scrollHeight-t.clientHeight-t.scrollTop;followRoom=gap<2||t.scrollTop>=lastTop&&(followRoom||gap<48);lastTop=t.scrollTop;el('roomJump').hidden=followRoom||gap<=48;});
   el('roomJump').onclick=()=>{followRoom=true;latest();};
   // Opening the settings or a growing message bar makes the thread smaller; the newest message stays in view.
   new ResizeObserver(()=>{if(el('roomThread').clientHeight)latest();}).observe(el('roomThread'));

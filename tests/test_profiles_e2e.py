@@ -1,4 +1,4 @@
-from conftest import choose_model, compare_action, go
+from conftest import add_person, choose_model, compare_action, go
 import json
 import shlex
 import os
@@ -192,7 +192,7 @@ def test_profile_with_thinking_then_a_person_who_uses_it(page, arena):
     dialog.get_by_label('Role (optional)').fill('builder')
     dialog.get_by_role('button', name='Add person', exact=True).click()
     expect(page.locator('#roomMembers')).to_contain_text('@engineer-2')
-    page.locator('#roomQuickAdd').click()
+    add_person(page)
     dialog.get_by_label('Name', exact=True).fill('engineer 2')
     dialog.get_by_role('button', name='Add person', exact=True).click()
     expect(dialog.get_by_role('alert')).to_contain_text('already in this room')

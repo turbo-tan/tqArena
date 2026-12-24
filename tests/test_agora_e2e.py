@@ -2,7 +2,7 @@
 from pathlib import Path
 import pytest
 from playwright.sync_api import expect
-from conftest import go, menu_action, open_listed
+from conftest import add_person, go, menu_action, open_listed
 from test_agora import configured_room
 from test_room_tools import room_with_profile
 
@@ -200,7 +200,7 @@ def test_room_create_add_person_and_settings(page, arena, width):
     expect(page.locator('#chatTitle')).to_have_text('Release check')
     expect(page.get_by_label('Room message', exact=True)).to_be_focused()
     expect(page.locator('#roomMembers')).to_contain_text('@code-critic')
-    page.locator('#roomQuickAdd').click()
+    add_person(page)
     person = page.get_by_role('dialog', name='Add a person')
     person.get_by_label('Name', exact=True).fill('Tester 2')
     expect(person).to_contain_text('Write @tester-2 in a message')

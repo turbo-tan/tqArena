@@ -413,6 +413,15 @@ def choose_model(scope, model, index=0):
     return field
 
 
+def add_person(page):
+    """The Room's "Add person": a button at the top, on a phone in the Room menu."""
+    if page.viewport_size['width'] > 800:
+        page.locator('#roomQuickAdd').click()
+    else:
+        page.locator('#moreMenuToggle').click()
+        page.locator('#roomMenuPerson').click()
+
+
 def go(page, place, section=None):
     """Open a place like a person does: its link in the sidebar. On a phone the sidebar opens first."""
     show_sidebar(page)

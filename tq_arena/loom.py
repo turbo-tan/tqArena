@@ -223,9 +223,17 @@ class Loom:
         card["updated"] = time.time()
         if note:
             card["history"] = (card.get("history") or [])[-199:] + [{"t": card["updated"], "by": actor, "note": note}]
+        before = self.card(card["id"]) or {}
         self.store().control_put("loom_tasks", card["id"], card)
+        self.name_room(card, before.get("title"))
         self.rooms.emit(card["id"], {"type": "task", "task": card})
         return card
+
+    def name_room(self, card, before):
+        """The Room of a task has the title of the task, until somebody gives the Room its own name."""
+        room = self.store().room(card["id"])
+        if room and card.get("title") and (room.get("summary") or "") in ("", before) and room.get("summary") != card["title"]:
+            self.store().update_room_summary(card["id"], card["title"])
 
     def task_for(self, agent, rid):
         if not isinstance(rid, str) or not self.allowed(agent, rid):

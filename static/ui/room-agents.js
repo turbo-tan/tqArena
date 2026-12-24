@@ -85,7 +85,7 @@ window.roomAgents = (() => {
       document.getElementById("roomComposer").before(line);
     }
     const state = agent => agent.state in words ? [agent.state === "answering" ? "run" : "", words[agent.state](agent.agent)]
-      : agent.listening ? ["ok", agent.state === "waiting" ? `Sending to @${agent.agent}` : `@${agent.agent} is listening`]
+      : agent.listening ? ["ok", ...(agent.state === "waiting" ? [`Sending to @${agent.agent}`] : [`@${agent.agent}`, " is listening"])]
         : ["", `@${agent.agent} is not connected now${agent.state === "waiting" ? ". Your message waits in its inbox" : ""}`];
     async function look() {
       try {
@@ -95,7 +95,8 @@ window.roomAgents = (() => {
         const text = JSON.stringify(rows);
         if (line.dataset.shown !== text) {
           line.dataset.shown = text;
-          line.replaceChildren(...rows.map(([look, text]) => el("span", {class: "row"}, el("span", {class: `dot ${look}`, "aria-hidden": "true"}), text)));
+          line.replaceChildren(...rows.map(([look, text, rest]) => el("span", {class: "row"},
+            el("span", {class: `dot ${look}`, "aria-hidden": "true"}), el("span", {}, text, rest && el("span", {class: "calm"}, rest)))));
         }
       } catch { /* the Room itself reports a lost connection */ }
       if (window.currentArenaRoom?.()?.id === room.id) timer = setTimeout(look, 2000);

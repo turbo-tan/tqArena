@@ -337,7 +337,15 @@ body.pv-dock .pane:not(.pv-off,.pv-none) .pv{position:relative;display:flex;flex
   .chat-welcome{padding-top:var(--space-4)}
   .starter{min-height:60px}
   #main>footer{padding:var(--space-2) var(--space-2) max(var(--space-2),env(safe-area-inset-bottom))}
-  .comp{padding:6px}
+  .comp{padding:5px;border-radius:28px}
+  /* In a conversation the message box is one line until you tap it (composer.js). A new chat shows the model too. */
+  body:not(:has(.chat-welcome)) #mainComposer:not(.open){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:end;gap:0 4px}
+  body:not(:has(.chat-welcome)) #mainComposer:not(.open)>.chips{grid-column:1/-1;padding:4px}
+  body:not(:has(.chat-welcome)) #mainComposer:not(.open)>.composer-bottom{display:contents}
+  body:not(:has(.chat-welcome)) #mainComposer:not(.open) :is(#projectFolder,#composerModel,#thinkChoice,.sp){display:none}
+  body:not(:has(.chat-welcome)) #mainComposer:not(.open) #prompt{grid-column:2;grid-row:9;height:44px!important;overflow:hidden;white-space:nowrap}
+  body:not(:has(.chat-welcome)) #mainComposer:not(.open) #toolMenuToggle{grid-column:1;grid-row:9}
+  body:not(:has(.chat-welcome)) #mainComposer:not(.open) :is(#send,#stop){grid-column:3;grid-row:9}
   #thinkChoice{display:none}
   .onboarding{padding:var(--space-4)}
   .cbar button,.message-actions button{min-height:var(--target)}

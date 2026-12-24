@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
-from conftest import choose_model, compare_action, menu_action
+from conftest import add_person, choose_model, compare_action, menu_action
 from test_modes_e2e import fresh
 
 pytestmark = [pytest.mark.e2e, pytest.mark.critical]
@@ -68,7 +68,7 @@ def test_discover_chat_and_save_team(page, arena, engine, width):
     if width < 800:
         page.locator("#sidebarClose").click()
 
-    page.locator("#roomQuickAdd").click()
+    add_person(page)
     person = page.get_by_role("dialog", name="Add a person")
     expect(person.get_by_label("Name", exact=True)).to_be_focused()
     person.get_by_role("button", name="Close").click()

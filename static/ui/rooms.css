@@ -111,8 +111,22 @@ body:not(.easy) #roomView{max-width:none}
 
 @media(max-width:800px){
   #roomView{padding:0 var(--space-2) var(--space-2)}
-  #roomComposer{padding:6px}
-  .room-message{padding:var(--space-3)}.room-message[data-kind=human]{margin-left:6%}
+  .room-bar{display:none} /* one line at the top: the people are in the Room menu */
+  #roomView{grid-template-rows:minmax(0,1fr);grid-auto-rows:auto;gap:var(--space-1);padding-top:var(--space-1)}
+  #roomAgentsLine{flex-wrap:nowrap;gap:0 12px;padding:0 var(--space-2);overflow:hidden;white-space:nowrap}
+  #roomAgentsLine .calm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #roomComposer{grid-template-columns:auto minmax(0,1fr) auto;align-items:end;gap:0 4px;padding:5px;border-radius:28px}
+  #roomComposer>.row{display:contents}
+  #roomComposer>:is(#roomAttachments,.room-link-entry){grid-column:1/-1;padding:4px}
+  #roomPlus{grid-column:1;grid-row:9}#roomPrompt{grid-column:2;grid-row:9}#roomComposer :is(#roomSend,#roomStop){grid-column:3;grid-row:9}
+  #roomComposer:has(#roomStop:not([hidden])) #roomSend{display:none}
+  #roomComposer:not(.open) #roomPrompt{height:44px!important;overflow:hidden;white-space:nowrap}
+  #roomStatus{display:none}
+  #roomComposer.open #roomPrompt{grid-column:1/-1;grid-row:8;min-height:66px;overflow:auto;white-space:pre-wrap}
+  #roomComposer.open #roomStatus{display:block;grid-column:2;grid-row:9;align-self:center}
+  .room-message{padding:var(--space-3)}
+  .room-message[data-kind=human]{width:fit-content;max-width:86%;margin-left:auto;border-radius:22px}
+  .room-message[data-kind=human]:not(.is-collapsed)>.room-message-header{display:none} /* on the right and in its colour: yours */
   .room-sheet-backdrop{display:block}
   #roomView:has(#roomSetup:not([hidden])){margin-right:0}
   .room-sheet{inset:0;width:100%;border:0;border-radius:0}
