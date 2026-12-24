@@ -215,7 +215,7 @@ def _run_ws_sync(name: str, args: dict, work: Path, mode: str) -> str:
         p = _confine_ws(work, str(args.get("path") or "."))
         if not p.is_dir():
             raise ValueError(f"Not a directory: {args.get('path')}")
-        entries = sorted(e.name + ("/" if e.is_dir() else "") for e in p.iterdir() if e.name not in (".git", "__pycache__"))
+        entries = sorted(e.name + ("/" if e.is_dir() else "") for e in p.iterdir() if e.name not in (".git", ".tqarena", "__pycache__"))
         return ("\n".join(entries[:150]) or "(empty directory)")[:WORKSPACE_MAX_OUT]
     if name == "ws_read_file":
         p = _confine_ws(work, str(args.get("path") or ""))
@@ -233,7 +233,7 @@ def _run_ws_sync(name: str, args: dict, work: Path, mode: str) -> str:
             raise ValueError("Invalid grep pattern")
         target = _confine_ws(work, str(args.get("path") or "."))
         res = subprocess.run(
-            ["grep", "-rn", "-E", "--exclude-dir=.git", "--exclude-dir=__pycache__", "--exclude-dir=.venv", "-m", "50", pat, str(target)],
+            ["grep", "-rn", "-E", "--exclude-dir=.git", "--exclude-dir=.tqarena", "--exclude-dir=__pycache__", "--exclude-dir=.venv", "-m", "50", pat, str(target)],
             capture_output=True,
             text=True,
             timeout=15,

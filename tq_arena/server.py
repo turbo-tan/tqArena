@@ -24,7 +24,7 @@ from . import mock, run_evidence
 from .claude_provider import ClaudeAdapter
 from .codex_provider import CodexAdapter
 from .store import DuckDBStore, validate_params
-from . import agent_sessions, agent_tools, changes, chat_settings, image_gen
+from . import agent_sessions, agent_tools, changes, chat_copy, chat_settings, image_gen
 from .tools import WEB_SEARCH_SCHEMA, MCPPool, site_icon, web_search
 from .vault import CredentialVault, VaultUnavailable
 from .auth import install_auth
@@ -393,7 +393,7 @@ UI_TYPES = {"theme.css": "text/css", "ui.css": "text/css", "chat.css": "text/css
             "addins.js": "application/javascript", "coding.js": "application/javascript", "features.js": "application/javascript",
             "setup.js": "application/javascript", "documents.js": "application/javascript", "library.js": "application/javascript",
             "accounts.js": "application/javascript", "engine.js": "application/javascript", "tasks.js": "application/javascript", "tasks.css": "text/css",
-            "old-sessions.js": "application/javascript", "project-folder.js": "application/javascript", "changes.js": "application/javascript", "notebook.js": "application/javascript", "notebook.css": "text/css", "season.css": "text/css", "icon.svg": "image/svg+xml",
+            "old-sessions.js": "application/javascript", "project-folder.js": "application/javascript", "changes.js": "application/javascript", "chat-copy.js": "application/javascript", "notebook.js": "application/javascript", "notebook.css": "text/css", "season.css": "text/css", "icon.svg": "image/svg+xml",
             **{f"season-{name}.svg": "image/svg+xml" for name in ("trees", "town", "sleigh", "carrots", "lights-1", "lights-2")}}
 
 
@@ -2237,7 +2237,7 @@ mfa_manager=mfa_module.MfaManager(_sys.modules[__name__])
 rooms_manager = room_module.install(_sys.modules[__name__])
 from . import chat_team, discovery
 chat_team.install(_sys.modules[__name__])
-for feature in (chat_settings, agent_sessions, changes, discovery):
+for feature in (chat_settings, agent_sessions, changes, chat_copy, discovery):
     feature.install(_sys.modules[__name__])
 from . import loom as loom_module
 loom = loom_module.install(_sys.modules[__name__], rooms_manager)

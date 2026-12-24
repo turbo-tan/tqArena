@@ -35,6 +35,18 @@ and in its git working copies on this computer. Search, choose one app, and read
 - **Open a pull request** sends the branch to GitHub. It needs the `gh` program, signed in as you.
 - Only the owner can do this. A model cannot press these buttons.
 
+### A copy of the folder for one chat
+
+**+ > Own copy for this chat** gives the chat its own files and its own git branch. Two chats can then work on one project
+at the same time.
+
+- The copy starts from the last commit. It is in `.tqarena/copies/` in your project, and git does not see it there.
+- **Bring back** merges its commits into the branch that your project folder has now. If both places changed the same lines,
+  nothing happens and you see which files clash.
+- **Remove** deletes the copy only when everything in it is committed. A branch that is not merged stays.
+- Files that git leaves out, such as installed packages, are not copied.
+- The list of other copies shows what earlier chats left behind.
+
 ## Your own tool servers
 
 A tool server is a program or a web address that gives models more tools (MCP).

@@ -18,6 +18,7 @@
 ## News
 
 - **2026-12-24**: Old sessions of Claude Code, Codex, Antigravity and OpenCode, in the folder of a chat.
+- **2026-12-24**: A chat can work in its own copy of the project folder, on its own branch.
 - **2026-12-24**: Changes in the folder of a chat: look, undo, commit, open a pull request.
 - **2026-12-23**: New: **Smart Compare**, two answers with the names hidden until you vote.
 - **2026-12-23**: A project folder and tools now belong to one chat.

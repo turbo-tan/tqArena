@@ -4,9 +4,21 @@ function folderMenu(item) {
   const folder = chatWorkdir;
   return [
     item("folder-changes", "edit", "Changes", "What is different in this folder: undo, commit, pull request", () => folderChanges.open(folder)),
+    item("chat-copy", "copy", "Own copy for this chat", "Its own branch and files, so chats do not get in each other's way", () => chatCopy.open(folder)),
     item("old-sessions", "history", "Old sessions", "From Claude Code, Codex, Antigravity and OpenCode in this folder", () => oldSessions.open(folder)),
     item("change-workspace", "folder", "Change folder or what the model can do", "", () => openWorkspacePicker()),
   ];
+}
+// A chat gets the folder only after the server has checked and kept it.
+async function saveChatFolder(id, workdir, mode) {
+  const saving = settingsSaved.then(() => api(`/api/sessions/${encodeURIComponent(id)}/settings`, {method: "PUT", body: JSON.stringify({workdir, workspace_mode: mode})}));
+  settingsSaved = saving.catch(() => {});
+  const saved = await saving;
+  if (sessionId !== id) return false;
+  chatWorkdir = saved.workdir;
+  chatWorkspaceMode = saved.workspace_mode;
+  renderToolMenu();
+  return true;
 }
 let pickerChat = null;  // the chat for which the folder dialog is open
 function closeWorkspacePicker() {
@@ -49,17 +61,9 @@ $("#wsPickerApply").onclick = event => {
   const refuse = text => { $("#wsPickerError").textContent = text; $("#wsPickerError").hidden = false; $("#wsPathInput").focus(); };
   if (id !== sessionId) return closeWorkspacePicker();
   if (mode !== "off" && !folder) return refuse("Enter a folder first.");
-  // The chat gets the folder only after the server has checked and kept it.
   ui.busy(event.currentTarget, "Saving...", async () => {
     try {
-      const saving = settingsSaved.then(() => api(`/api/sessions/${encodeURIComponent(id)}/settings`, {method: "PUT", body: JSON.stringify({workdir: folder, workspace_mode: mode})}));
-      settingsSaved = saving.catch(() => {});
-      const saved = await saving;
-      if (sessionId !== id) return;
-      chatWorkdir = saved.workdir;
-      chatWorkspaceMode = saved.workspace_mode;
-      renderToolMenu();
-      closeWorkspacePicker();
+      if (await saveChatFolder(id, folder, mode)) closeWorkspacePicker();
     } catch (error) { if (pickerChat === id) refuse(error.message); }
   });
 };
