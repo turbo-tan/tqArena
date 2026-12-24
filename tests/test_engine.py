@@ -59,8 +59,8 @@ class Installed(Arena):
         fresh.replace(self.knobs)
 
     def start(self):
-        # The usual ports can be in use on the computer that runs the tests: a free one takes their place.
-        code = (f"import sys; from tq_arena import discovery, engine; engine.PORT = {self.port_wanted}; discovery.PORTS = (); "
+        # Model servers of the computer that runs the tests stay out of sight: their usual ports and the list they keep in the home folder.
+        code = (f"import sys; from tq_arena import discovery, engine; engine.PORT = {self.port_wanted}; discovery.PORTS = (); discovery.live_leases = lambda root: (); "
                 "from tq_arena import server; server.main()")
         self.log = self.log_path.open("ab")
         env = {**os.environ, **self.env, "TQ_ARENA_DATA_DIR": str(self.data), "TQ_ARENA_TEST_MODE": "0", "PYTHONPATH": f"{ROOT}:{FAKE}"}
@@ -360,7 +360,7 @@ def test_typed_in_a_terminal_it_serves_and_ends_with_its_engine(tmp_path, site, 
     import pty
     app = Installed(tmp_path, site)
     app.settings()
-    code = (f"from tq_arena import discovery, engine; engine.PORT = {app.port_wanted}; discovery.PORTS = (); from tq_arena import server; "
+    code = (f"from tq_arena import discovery, engine; engine.PORT = {app.port_wanted}; discovery.PORTS = (); discovery.live_leases = lambda root: (); from tq_arena import server; "
             f"launch = discovery.launch; discovery.launch = lambda s: launch(s, {app.port}); import sys; sys.argv = ['tq-arena']; server.main()")
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
     env.update(app.env, TQ_ARENA_DATA_DIR=str(app.data), PYTHONPATH=f"{ROOT}:{FAKE}")
