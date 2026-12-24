@@ -3056,8 +3056,7 @@ function renderToolMenu() {
     role === "owner" && toolOn("folder") && ui.el("button", {class: "tool-option attach-workspace", role: "menuitemcheckbox", icon: "folder", "data-tool": "folder",
       "aria-checked": String(folderOn()), "aria-label": "Project folder", "aria-description": folderOn() ? `${chatWorkdir}, ${folderMode()}` : undefined, onclick: () => { if (folderOn()) stopFolder(); else { toolMenu.close(); openWorkspacePicker(); } }},
       ui.el("span", {}, "Project folder", ui.el("small", {}, folderOn() ? `${chatWorkdir}, ${folderMode()}` : "Let the model work in one folder on this computer"))),
-    role === "owner" && folderOn() && item("old-sessions", "history", "Old sessions", "From Claude Code, Codex, Antigravity and OpenCode in this folder", () => oldSessions.open(chatWorkdir)),
-    role === "owner" && folderOn() && item("change-workspace", "edit", "Change folder or what the model can do", "", openWorkspacePicker),
+    ...(role === "owner" && folderOn() ? folderMenu(item) : []),
     ...toolOptions().map(tool => {
       const all = targets.length > 0 && targets.every(p => p.tools.includes(tool.id)), some = targets.some(p => p.tools.includes(tool.id));
       if (tool.setup) return role === "owner" && item("tool-setup", tool.icon, tool.label, tool.detail, () => pictures.setup());
@@ -3084,64 +3083,9 @@ function renderWorkspaceChip() {
   if (!on) return bar.replaceChildren();
   const name = chatWorkdir.split("/").filter(Boolean).pop() || chatWorkdir;
   const node = chip("", stopFolder, "Stop using the project folder", {icon: "folder", title: chatWorkdir});
-  $("span", node).replaceWith(ui.el("button", {class: "link", onclick: openWorkspacePicker}, `${name} (${folderMode()})`));
+  $("span", node).replaceWith(ui.el("button", {class: "link", onclick: () => openWorkspacePicker()}, `${name} (${folderMode()})`));
   bar.replaceChildren(node);
 }
-let pickerChat = null;  // the chat for which the folder dialog is open
-function closeWorkspacePicker() {
-  pickerChat = null;
-  $("#workspacePicker").close();
-}
-async function openWorkspacePicker() {
-  const known = $("#wsPresetSelect"), folder = $("#wsPathInput"), left = leaveCheck([]);
-  let folders = [], usual = "";
-  try {
-    const r = await api("/api/workspaces");
-    folders = r.workspaces || [];
-    usual = r.default || "";
-  } catch {}
-  if (left()) return;
-  pickerChat = sessionId;
-  known.replaceChildren(...folders.map(w => new Option(`${w.label} (${w.path})`, w.path)), new Option("Another folder", ""));
-  folder.value = chatWorkdir || usual || folders[0]?.path || "";
-  known.value = folders.some(w => w.path === folder.value) ? folder.value : "";
-  $("#wsModeSelect").value = chatWorkspaceMode === "off" ? "readonly" : chatWorkspaceMode;
-  $("#wsPickerError").hidden = true;
-  $("#workspacePicker").showModal();
-  folder.focus();
-}
-$("#wsPresetSelect").onchange = () => {
-  if ($("#wsPresetSelect").value) $("#wsPathInput").value = $("#wsPresetSelect").value;
-};
-$("#wsPickerClose").onclick = closeWorkspacePicker;
-$("#wsPickerClear").onclick = () => {
-  stopFolder();
-  closeWorkspacePicker();
-};
-$("#wsPathInput").onkeydown = event => {
-  if (event.key !== "Enter" || event.isComposing) return;
-  event.preventDefault();
-  $("#wsPickerApply").click();
-};
-$("#wsPickerApply").onclick = event => {
-  const folder = $("#wsPathInput").value.trim(), mode = $("#wsModeSelect").value, id = pickerChat;
-  const refuse = text => { $("#wsPickerError").textContent = text; $("#wsPickerError").hidden = false; $("#wsPathInput").focus(); };
-  if (id !== sessionId) return closeWorkspacePicker();
-  if (mode !== "off" && !folder) return refuse("Enter a folder first.");
-  // The chat gets the folder only after the server has checked and kept it.
-  ui.busy(event.currentTarget, "Saving...", async () => {
-    try {
-      const saving = settingsSaved.then(() => api(`/api/sessions/${encodeURIComponent(id)}/settings`, {method: "PUT", body: JSON.stringify({workdir: folder, workspace_mode: mode})}));
-      settingsSaved = saving.catch(() => {});
-      const saved = await saving;
-      if (sessionId !== id) return;
-      chatWorkdir = saved.workdir;
-      chatWorkspaceMode = saved.workspace_mode;
-      renderToolMenu();
-      closeWorkspacePicker();
-    } catch (error) { if (pickerChat === id) refuse(error.message); }
-  });
-};
 window.arenaAuthReady.then(refreshImageStatus);
 async function refreshTools() {
   try {
@@ -3674,7 +3618,9 @@ const arenaReady = (async () => {
 <script src="/static/ui/preview.js"></script>
 <script src="/static/ui/pictures.js"></script>
 <script src="/static/ui/searches.js"></script>
+<script src="/static/ui/project-folder.js"></script>
 <script src="/static/ui/old-sessions.js"></script>
+<script src="/static/ui/changes.js"></script>
 <script src="/static/ui/profiles.js"></script>
 <script src="/static/ui/people.js"></script>
 <script src="/static/ui/rooms.js"></script>

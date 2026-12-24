@@ -17,6 +17,8 @@
 
 ## News
 
+- **2026-12-24**: Old sessions of Claude Code, Codex, Antigravity and OpenCode, in the folder of a chat.
+- **2026-12-24**: Changes in the folder of a chat: look, undo, commit, open a pull request.
 - **2026-12-23**: New: **Smart Compare**, two answers with the names hidden until you vote.
 - **2026-12-23**: A project folder and tools now belong to one chat.
 - **2026-12-23**: A new, simpler design for the whole app. 3D scenes run without internet.
@@ -100,6 +102,12 @@ Step by step: [Getting started](docs/getting-started.md)
 
 The previews play here. Click one to get the full clip (mp4). The models in the clips are real and run locally. Where a clip is
 sped up, it says so.
+
+### Old sessions
+
+Read what Claude Code, Codex, Antigravity and OpenCode did in a folder, and go on with your own model.
+
+<a href="docs/clips/old-sessions.mp4"><img src="docs/clips/old-sessions.webp" alt="An old Claude Code session is found, read and continued in a chat" width="640"></a>
 
 ### Compare
 

@@ -1,4 +1,5 @@
 """Confined local workspace tools and Chat workspace picker tests."""
+import os
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -61,6 +62,23 @@ def test_suggested_folder_is_one_that_can_be_used(arena, tmp_path, monkeypatch):
     monkeypatch.setenv("TQ_ARENA_WORKSPACES", str(tmp_path))
     arena.restart()
     assert arena.get("/api/workspaces").json()["default"] == str(tmp_path)
+
+
+def test_every_project_is_offered_and_the_last_used_first(tmp_path, monkeypatch):
+    """The list ended after ten folders in the order of the alphabet, so most projects were missing."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("TQ_ARENA_WORKSPACES", raising=False)
+    for number in range(30):
+        index = tmp_path / f"code/project-{number:02}/.git/index"
+        index.parent.mkdir(parents=True)
+        index.touch()
+        os.utime(index, (1000 + number, 1000 + number))
+    copy = tmp_path / "code/copy"
+    copy.mkdir()
+    (copy / ".git").write_text(f"gitdir: {tmp_path}/code/project-03/.git\n")
+    (tmp_path / "code/no-project").mkdir()
+    names = [f["label"] for f in agent_tools.list_workspace_roots() if f["path"].startswith(str(tmp_path / "code"))]
+    assert names == [f"project-{n:02}" for n in range(29, 3, -1)] + ["copy", "project-03", "project-02", "project-01", "project-00"]
 
 
 def test_workspaces_api_and_chat_tool_validation(arena, tmp_path, monkeypatch):

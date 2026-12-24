@@ -14,11 +14,13 @@ The pointer is drawn afterwards from the recorded mouse positions. Waiting for a
 import argparse
 import bisect
 import io
+import json
 import os
 from pathlib import Path
 import re
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -53,6 +55,16 @@ GARDEN = {
     'helpers.md': '# Helpers\n\n- Watering, Monday: Mia\n- Watering, Thursday: Tom\n- Compost: Priya\n',
 }
 
+# Made-up sessions of coding apps in that folder: (app, days ago, what was said)
+SESSIONS = (
+    ('claude', 1, ('Make a watering rota for May from helpers.md.',
+                   'Here is the rota for May:\n\n| Day | Who |\n|---|---|\n| Monday | Mia |\n| Thursday | Tom |\n\nPriya looks after the compost. **Still open:** nobody waters at the weekend.')),
+    ('codex', 2, ('Add up the costs in budget.csv for each month', 'March 102, April 67, May 30. Together 199.')),
+    ('claude', 4, ('Write the invitation for the open garden day', 'Come and see the garden on Saturday 23 May. There is tea and cake.')),
+    ('codex', 6, ('Check the dates in planting-plan.md', 'All dates fit together.')),
+    ('claude', 9, ('Turn the helper list into a table', 'The table is in helpers.md.')),
+)
+
 
 def free_port():
     with socket.socket() as sock:
@@ -72,6 +84,7 @@ class Demo:
             (self.garden / name).write_text(text)
         self.url = f'http://127.0.0.1:{free_port()}'
         (self.base / 'home').mkdir()
+        self.old_sessions(self.base / 'home')
         env = {**os.environ, 'PYTHONPATH': str(ROOT), 'PYTHONDONTWRITEBYTECODE': '1', 'HOME': str(self.base / 'home'),
                'TQ_ARENA_DATA_DIR': str(self.base / 'data'), 'TQ_ARENA_WORKSPACES': str(self.garden)}
         self.log = open(self.base / 'server.log', 'w')
@@ -85,6 +98,26 @@ class Demo:
             except httpx.TransportError:
                 time.sleep(.5)
         self.fill()
+
+    def old_sessions(self, home):
+        """Files as Claude Code and Codex leave them, in the home folder of the demo."""
+        threads = []
+        for number, (app, days, said) in enumerate(SESSIONS):
+            file = home / (f'.claude/projects/garden/session-{number}.jsonl' if app == 'claude' else f'.codex/sessions/session-{number}.jsonl')
+            file.parent.mkdir(parents=True, exist_ok=True)
+            turns = list(zip(('user', 'assistant'), said))
+            if app == 'claude':
+                lines = [{'type': role, 'cwd': str(self.garden), 'message': {'role': role, 'content': text}} for role, text in turns]
+            else:
+                lines = [{'type': 'response_item', 'payload': {'type': 'message', 'role': role, 'content': [{'type': 'output_text' if role == 'assistant' else 'input_text', 'text': text}]}} for role, text in turns]
+                threads.append((f'session-{number}', str(file), str(self.garden), said[0], said[0], int(time.time() - days * 86400), 0, 'cli'))
+            file.write_text('\n'.join(map(json.dumps, lines)) + '\n')
+            os.utime(file, (time.time() - days * 86400,) * 2)
+        db = sqlite3.connect(home / '.codex' / 'state_5.sqlite')
+        db.execute('CREATE TABLE threads (id, rollout_path, cwd, title, first_user_message, updated_at, archived, source)')
+        db.executemany('INSERT INTO threads VALUES (?,?,?,?,?,?,?,?)', threads)
+        db.commit()
+        db.close()
 
     def send(self, method, path, value):
         answer = self.http.request(method, path, json=value)
@@ -310,6 +343,39 @@ def chat(page, rec, demo):
     rec.rest(4)
 
 
+def old_sessions(page, rec, demo):
+    page.goto(demo.url)
+    expect(page.locator('#toolMenuToggle')).to_be_enabled()
+    page.locator('#toolMenuToggle').click()
+    page.locator('#toolMenu .attach-workspace').click()
+    expect(page.locator('#wsPathInput')).to_have_value(str(demo.garden))
+    page.locator('#wsPickerApply').click()
+    expect(page.locator('#workspaceChips')).to_contain_text('garden-club')
+    box = page.locator('#oldSessions')
+    rec.start()
+    rec.rest(.8)
+    rec.click(page.locator('#toolMenuToggle'))
+    rec.rest(.6)
+    rec.click(page.locator('#toolMenu .old-sessions'))
+    expect(box.locator('.session-row')).to_have_count(len(SESSIONS))
+    rec.rest(1.8)
+    rec.type(box.get_by_role('searchbox'), 'rota')
+    expect(box.locator('.session-row')).to_have_count(1)
+    rec.click(box.locator('.session-row'), dx=.3)
+    expect(box.locator('article')).to_have_count(2)
+    rec.point(box.locator('article.assistant'), dx=.6)
+    rec.still()
+    rec.rest(3)
+    rec.click(box.get_by_role('button', name='Continue here'))
+    expect(box).to_have_count(0)
+    rec.rest(1)
+    rec.type(page.locator('#prompt'), 'Who could water at the weekend? Look in helpers.md and answer in two sentences.')
+    rec.send(page.locator('#send'), page.locator('#main'))
+    with rec.shortened(4):
+        answered(page, 2)
+    rec.rest(4)
+
+
 def compare(page, rec, demo):
     second = demo.options.second
     page.goto(demo.url)
@@ -432,7 +498,7 @@ def notebook(page, rec, demo):
     rec.rest(4)
 
 
-CLIPS = {'chat-with-a-folder': chat, 'compare': compare, 'smart-compare': smart_compare, 'room': room, '3d-scene': scene, 'notebook': notebook}
+CLIPS = {'chat-with-a-folder': chat, 'old-sessions': old_sessions, 'compare': compare, 'smart-compare': smart_compare, 'room': room, '3d-scene': scene, 'notebook': notebook}
 
 
 def main():

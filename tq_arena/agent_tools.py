@@ -157,33 +157,33 @@ def _allowed_workspace_roots():
     return [r for r in roots if r.is_dir()]
 
 
+PROJECT_PLACES = ("code", "projects", "src", "dev", "teamwork_projects")  # in the home folder
+
+
 def list_workspace_roots():
     env_roots = os.getenv("TQ_ARENA_WORKSPACES", "").strip()
     if env_roots:
         return [{"label": Path(p).name or p, "path": str(Path(os.path.expanduser(p)).resolve())}
                 for p in env_roots.split(":") if p.strip() and Path(os.path.expanduser(p)).is_dir()]
     root = Path(__file__).resolve().parents[1]
-    candidates = [root, Path.cwd()] if (root / "pyproject.toml").is_file() else [Path.cwd()]  # not the folder of an installed copy
+    here = [root, Path.cwd()] if (root / "pyproject.toml").is_file() else [Path.cwd()]  # not the folder of an installed copy
     home = Path.home().resolve()
-    for base in (home / "teamwork_projects", home / "code"):
-        if base.is_dir():
-            for child in sorted(base.iterdir()):
-                if child.is_dir() and not child.name.startswith(".") and (child / ".git").exists():
-                    candidates.append(child)
-                elif child.is_dir() and base.name == "teamwork_projects" and not child.name.startswith("."):
-                    candidates.append(child)
-    candidates.append(home)
-    seen = set()
-    out = []
-    for p in candidates:
-        if p.is_dir():
-            rp = str(p.resolve())
-            if rp not in seen:
-                seen.add(rp)
-                out.append({"label": p.name or rp, "path": rp})
-        if len(out) >= 10:
-            break
-    return out
+    projects = [child for name in PROJECT_PLACES if (home / name).is_dir() for child in (home / name).iterdir()
+                if not child.name.startswith(".") and (child / ".git").exists()]
+    projects.sort(key=lambda child: (-_last_git_use(child), child.name.lower()))
+    paths = dict.fromkeys(str(p.resolve()) for p in (*here, *projects, home) if p.is_dir())
+    return [{"label": Path(p).name or p, "path": p} for p in paths]
+
+
+def _last_git_use(folder):
+    """When git last wrote here: a commit, a branch, a staged file. In a working copy .git is a file that names the place."""
+    place = folder / ".git"
+    try:
+        if place.is_file():
+            place = folder / place.read_text().removeprefix("gitdir:").strip()
+    except (OSError, UnicodeDecodeError):
+        return 0
+    return max((f.stat().st_mtime for f in (place / "index", place / "HEAD") if f.is_file()), default=0)
 
 
 def resolve_workspace_dir(raw_path):

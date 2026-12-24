@@ -24,6 +24,17 @@ and in its git working copies on this computer. Search, choose one app, and read
 - Your model gets the old text only when you continue. tqArena never changes the files of these apps.
 - A session shows its last 200 messages. Only the owner sees old sessions.
 
+### Changes in a folder
+
+**+ > Changes** shows what is different in the project folder. The folder must be in a git repository.
+
+- Press a file to see the lines. **Everything since main** shows the whole branch.
+- **Undo** takes the ticked files back to the last commit. **Put back** restores them. They are kept in the repository under
+  `refs/tqarena/undo/`, also when you close the window.
+- **Commit** takes only the ticked files, with your own name from git. Give a new branch name to leave the main branch alone.
+- **Open a pull request** sends the branch to GitHub. It needs the `gh` program, signed in as you.
+- Only the owner can do this. A model cannot press these buttons.
+
 ## Your own tool servers
 
 A tool server is a program or a web address that gives models more tools (MCP).
