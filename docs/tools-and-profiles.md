@@ -14,6 +14,16 @@ and an imported chat start without them. Only a profile that is **used for new c
 - **Pictures** need a picture server: [Pictures](image-generation.md).
 - The model must support tools, and it decides itself when to use one. Errors of a tool are shown in the chat.
 
+### Old sessions of a folder
+
+When a chat has a project folder, **+ > Old sessions** lists what Claude Code, Codex, Antigravity and OpenCode did in that folder
+and in its git working copies on this computer. Search, choose one app, and read the messages.
+
+- **Continue here** starts a new chat with the first request and the end of the old session. The folder is on, read only.
+- **Copy command** gives the command that opens the same session in its own app.
+- Your model gets the old text only when you continue. tqArena never changes the files of these apps.
+- A session shows its last 200 messages. Only the owner sees old sessions.
+
 ## Your own tool servers
 
 A tool server is a program or a web address that gives models more tools (MCP).

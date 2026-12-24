@@ -146,14 +146,7 @@ window.addins = (() => {
       el("div", {class: "row"}, test, line), el("div", {class: "dialog-actions"}, clear, el("button", {onclick: () => box.close()}, "Cancel"), use)]);
     provider.focus();
   }
-  function dialog(id, title, parts, props = {}) {
-    const box = el("dialog", {id, "aria-labelledby": id + "Title", ...props},
-      el("div", {class: "dialog-head"}, el("h2", {id: id + "Title"}, title), ui.iconButton("close", "Close", () => box.close())), ...parts);
-    box.addEventListener("close", () => box.remove());
-    document.body.append(box);
-    box.showModal();
-    return box;
-  }
+  const dialog = ui.dialog;
 
   /* Tool servers (MCP). In words here: a program on this computer, or a web address. */
   const nameOf = server => server.name || server.id;

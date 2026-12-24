@@ -10,13 +10,7 @@ window.people = (() => {
   }
   // Lead and contributor are what the server writes when no role was chosen.
   const shownRole = role => ["lead", "contributor"].includes(role) ? "" : role || "";
-  function dialog(id, title, ...parts) {
-    const box = ui.el("dialog", {id, "aria-labelledby": id + "Title"}, ui.el("div", {class: "dialog-head"}, ui.el("h2", {id: id + "Title"}, title), ui.iconButton("close", "Close", () => box.close())), ...parts);
-    box.addEventListener("close", () => box.remove());
-    document.body.append(box);
-    box.showModal();
-    return box;
-  }
+  const dialog = (id, title, ...parts) => ui.dialog(id, title, parts);
   const errorLine = () => ui.el("p", {class: "field-error", role: "alert", icon: "warn", hidden: true});
   const say = (line, text) => { line.textContent = text; line.hidden = !text; };
 

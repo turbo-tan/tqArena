@@ -91,6 +91,8 @@ Details of the board: `docs/loom.md`.
 - One feature = one module with `install(server)` that builds an `APIRouter` (routes stay in the module) plus, when it
   stores data, a store mixin on `DuckDBStore` (`room_store.py`, `control_store.py`, `document_store.py`). Feature code
   uses the store only through its methods.
+- A new feature gets its own module and its own script in `static/ui/`. `tests/test_structure.py` holds the size limits of
+  `server.py` and the pages (they only go down), keeps features from importing the server and finds unused scripts.
 - New routes need the same access checks as their neighbours (owner session / CSRF via `auth.py`, account grants via
   `team.py`, agent keys via `loom.py`). Never add an unauthenticated write.
 - Keep the UI to one HTML file per page plus the shared files in `static/ui/`, with no build step. How it should look and
@@ -114,6 +116,7 @@ Remote engines (e.g. on a GPU box): prefer an SSH tunnel `ssh -N -L 8080:127.0.0
 | `tq_arena/server.py` | FastAPI app: config API, `/api/chat` SSE proxy, tool-call loop, metrics, run log |
 | `tq_arena/tools.py` | `web_search` (mock/duckduckgo/searxng/tavily) and `MCPPool` (stdio + streamable HTTP) |
 | `tq_arena/chat_settings.py` | Tools and project folder of one chat (`/api/sessions/{id}/settings`), and the global switches (`tools_off` in the config) |
+| `tq_arena/agent_sessions.py` | Old sessions of Claude Code, Codex, Antigravity and OpenCode for a folder; reads their files, never writes them (`static/ui/old-sessions.js`) |
 | `tq_arena/mock.py` | Mock engine at `/mock/v1/chat/completions`, llama.cpp-shaped chunks + `timings` |
 | `static/index.html` | The app page: vanilla JS, marked/DOMPurify/highlight.js vendored in static/vendor/ |
 | `static/ui/` | Shared by every page: `theme.css` (the only file with colours), `ui.css` and `ui.js` (buttons, menus, dialogs, icons), `theme.js`; for the app page `shell.js` (sidebar, places, addresses), `settings.js`, `rooms.js`, `people.js`, `profiles.js`, `preview.js`, `scene.js`, `pictures.js`, `searches.js` (web searches in an answer), `addins.js` (Add-ins page and tool servers), `features.js` (scheduled prompts, Python), `coding.js` (coding tools), `setup.js` (setup helper), `engine.js` (the engine that came with tqArena), `documents.js`, `library.js`, `accounts.js`, `chat.css`, `rooms.css`, `places.css` (Add-ins, Library, Settings); for Tasks, Calendar and Machines `tasks.js` (their one header), `tasks.css`; for the Notebooks page `notebook.js`, `notebook.css`. A new file needs an entry in `UI_TYPES` (server.py) |

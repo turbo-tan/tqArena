@@ -3056,6 +3056,7 @@ function renderToolMenu() {
     role === "owner" && toolOn("folder") && ui.el("button", {class: "tool-option attach-workspace", role: "menuitemcheckbox", icon: "folder", "data-tool": "folder",
       "aria-checked": String(folderOn()), "aria-label": "Project folder", "aria-description": folderOn() ? `${chatWorkdir}, ${folderMode()}` : undefined, onclick: () => { if (folderOn()) stopFolder(); else { toolMenu.close(); openWorkspacePicker(); } }},
       ui.el("span", {}, "Project folder", ui.el("small", {}, folderOn() ? `${chatWorkdir}, ${folderMode()}` : "Let the model work in one folder on this computer"))),
+    role === "owner" && folderOn() && item("old-sessions", "history", "Old sessions", "From Claude Code, Codex, Antigravity and OpenCode in this folder", () => oldSessions.open(chatWorkdir)),
     role === "owner" && folderOn() && item("change-workspace", "edit", "Change folder or what the model can do", "", openWorkspacePicker),
     ...toolOptions().map(tool => {
       const all = targets.length > 0 && targets.every(p => p.tools.includes(tool.id)), some = targets.some(p => p.tools.includes(tool.id));
@@ -3673,6 +3674,7 @@ const arenaReady = (async () => {
 <script src="/static/ui/preview.js"></script>
 <script src="/static/ui/pictures.js"></script>
 <script src="/static/ui/searches.js"></script>
+<script src="/static/ui/old-sessions.js"></script>
 <script src="/static/ui/profiles.js"></script>
 <script src="/static/ui/people.js"></script>
 <script src="/static/ui/rooms.js"></script>

@@ -355,3 +355,11 @@ body.pv-dock .pane:not(.pv-off,.pv-none) .pv{position:relative;display:flex;flex
   body.preview-chat #modal{display:none}
 }
 @media(max-width:460px){.welcome-starters{grid-template-columns:minmax(0,1fr);gap:var(--space-2)}}
+
+/* Old sessions of the coding apps (old-sessions.js) */
+.session-rows{display:flex;flex-direction:column;gap:var(--space-2)}
+.session-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;height:auto;padding:var(--space-2) var(--space-3);text-align:left;white-space:normal}
+.session-row b{font-weight:600;overflow-wrap:anywhere}.session-row small{color:var(--muted);overflow-wrap:anywhere}
+.session-text{max-height:52dvh;overflow:auto;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius)}
+.session-text article{padding:var(--space-2) 0;overflow-wrap:anywhere}.session-text article+article{border-top:1px solid var(--line)}
+.session-text pre{overflow:auto}

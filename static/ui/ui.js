@@ -122,6 +122,16 @@ window.ui = (() => {
     return {show, close, isOpen, get element() { return open; }};
   }
 
+  /* A dialog with a title and a close button. It is gone from the page when it closes. */
+  function dialog(id, title, parts, props = {}) {
+    const box = el("dialog", {id, "aria-labelledby": id + "Title", ...props},
+      el("div", {class: "dialog-head"}, el("h2", {id: id + "Title"}, title), iconButton("close", "Close", () => box.close())), ...parts);
+    box.addEventListener("close", () => box.remove());
+    document.body.append(box);
+    box.showModal();
+    return box;
+  }
+
   /* Small dialogs. They replace the browser's confirm, prompt and alert. */
   let dialogNumber = 0;
   function smallDialog(title, parts, buttons) {
@@ -312,5 +322,5 @@ window.ui = (() => {
     for (const link of part.querySelectorAll("a")) { link.target = "_blank"; link.rel = "noopener noreferrer"; }
     return part;
   }
-  return {el, field, fit, markdown, safeHtml, iconButton, menu, confirm, tell, ask, notice, busy, loading, empty};
+  return {el, field, fit, markdown, safeHtml, iconButton, menu, dialog, confirm, tell, ask, notice, busy, loading, empty};
 })();
