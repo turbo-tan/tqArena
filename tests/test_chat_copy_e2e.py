@@ -3,7 +3,7 @@ import pytest
 from playwright.sync_api import expect
 
 from test_changes import new_repository, sh
-from test_chat_scope_e2e import choose_folder, plus
+from test_chat_scope_e2e import choose_folder, folder_menu
 
 pytestmark = [pytest.mark.e2e, pytest.mark.critical]
 
@@ -14,7 +14,7 @@ def repo(browser, tmp_path, monkeypatch):
 
 
 def open_copy(page):
-    plus(page).locator('.chat-copy').click()
+    folder_menu(page, 'Own copy')
     return page.locator('#chatCopy')
 
 
@@ -26,7 +26,7 @@ def test_make_bring_back_and_remove(page, repo):
     expect(box).to_contain_text('4 files in your folder are not committed')
     box.get_by_role('button', name='Make a copy').click()
     expect(box).to_contain_text('This chat works in its own copy, on branch chat/new-chat')
-    expect(page.locator('#workspaceChips')).to_contain_text('new-chat')
+    expect(page.locator('#projectFolder')).to_contain_text('new-chat')
     expect(box.get_by_role('button', name='Bring back into main')).to_be_disabled()
     copy = repo / '.tqarena/copies/new-chat'
     (copy / 'made.txt').write_text('new\n')
@@ -43,7 +43,7 @@ def test_make_bring_back_and_remove(page, repo):
     box.get_by_role('button', name='Remove the copy').click()
     page.get_by_role('alertdialog').get_by_role('button', name='Remove').click()
     expect(box.get_by_role('button', name='Make a copy')).to_be_visible()
-    expect(page.locator('#workspaceChips')).to_contain_text('project')
+    expect(page.locator('#projectFolder')).to_contain_text('project')
     assert not copy.exists() and sh(repo, 'git', 'branch', '--list', 'chat/*') == ''
     assert broken == []
 

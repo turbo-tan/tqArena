@@ -6,7 +6,10 @@ window.oldSessions = (() => {
   const day = seconds => new Date(seconds * 1000).toLocaleString([], {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"});
   const address = (session, folder, act = "") => `${BASE}/${session.app}/${encodeURIComponent(session.id)}${act}?folder=${encodeURIComponent(folder)}`;
 
-  async function open(folder) {
+  const row = (s, folder, run) => el("button", {type: "button", class: "session-row", onclick: run},
+    el("b", {}, s.title), el("small", {}, `${s.app_name}, ${day(s.updated)}`, s.folder !== folder && `, ${s.folder}`));
+
+  async function open(folder, first) {
     const body = el("div", {class: "stack", id: "oldSessionsBody"});
     const box = ui.dialog("oldSessions", "Old sessions", [el("p", {class: "help"}, "In " + folder), body], {class: "wide"});
     let sessions = [], app = "", words = "", shown = PAGE;
@@ -21,8 +24,7 @@ window.oldSessions = (() => {
       which.value = app;
       function rows() {
         const found = sessions.filter(s => (!app || s.app === app) && s.title.toLowerCase().includes(words));
-        table.replaceChildren(...(found.length ? found.slice(0, shown).map(s => el("button", {class: "session-row", onclick: () => read(s)},
-          el("b", {}, s.title), el("small", {}, `${s.app_name}, ${day(s.updated)}`, s.folder !== folder && `, ${s.folder}`))) : [ui.empty("No session has these words.")]),
+        table.replaceChildren(...(found.length ? found.slice(0, shown).map(s => row(s, folder, () => read(s))) : [ui.empty("No session has these words.")]),
           ...(found.length > shown ? [el("button", {onclick: () => { shown += PAGE; rows(); }}, `Show older (${found.length - shown} more)`)] : []));
       }
       rows();
@@ -65,9 +67,10 @@ window.oldSessions = (() => {
       const found = await api(`${BASE}?folder=${encodeURIComponent(folder)}`);
       sessions = found.sessions;
       if (found.failed.length) box.querySelector(".help").append(`. The sessions of ${found.failed.join(" and ")} could not be read.`);
-      if (sessions.length) list();
+      if (first) await read(first);
+      else if (sessions.length) list();
       else body.replaceChildren(ui.empty("Claude Code, Codex, Antigravity and OpenCode have no session in this folder."));
     } catch (error) { body.replaceChildren(ui.empty(error.message)); } finally { loaded(); }
   }
-  return {open};
+  return {open, row};
 })();

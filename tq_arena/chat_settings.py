@@ -80,6 +80,14 @@ def install(server):
             raise HTTPException(422, "Invalid chat id")
         return sid
 
+    @router.get("/api/chat-folders")
+    async def folders():
+        """The project folder of every chat that has one, for the list of chats."""
+        if server.team_manager.current_user() or FOLDER in off_tools(server.load_config()):
+            return {}
+        return {c["id"]: {"workdir": c["workdir"], "workspace_mode": c["workspace_mode"]} for c in server.get_store().control_list(NAMESPACE, 100_000)
+                if c.get("workdir") and c.get("workspace_mode", "off") != "off"}
+
     @router.get("/api/sessions/{sid}/settings")
     async def settings(sid: str):
         return read(server.get_store(), valid_id(sid))

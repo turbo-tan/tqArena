@@ -16,7 +16,10 @@ and an imported chat start without them. Only a profile that is **used for new c
 
 ### Old sessions of a folder
 
-When a chat has a project folder, **+ > Old sessions** lists what Claude Code, Codex, Antigravity and OpenCode did in that folder
+A chat with a project folder has a small folder icon beside **+** and in the list of chats. It is coloured when the model can
+change files. Hold the mouse on it to see the path, and press it for everything below.
+
+**Old sessions** lists what Claude Code, Codex, Antigravity and OpenCode did in that folder
 and in its git working copies on this computer. Search, choose one app, and read the messages.
 
 - **Continue here** starts a new chat with the first request and the end of the old session. The folder is on, read only.
@@ -26,7 +29,7 @@ and in its git working copies on this computer. Search, choose one app, and read
 
 ### Changes in a folder
 
-**+ > Changes** shows what is different in the project folder. The folder must be in a git repository.
+**Changes** shows what is different in the project folder. The folder must be in a git repository.
 
 - Press a file to see the lines. **Everything since main** shows the whole branch.
 - **Undo** takes the ticked files back to the last commit. **Put back** restores them. They are kept in the repository under
@@ -37,7 +40,7 @@ and in its git working copies on this computer. Search, choose one app, and read
 
 ### A copy of the folder for one chat
 
-**+ > Own copy for this chat** gives the chat its own files and its own git branch. Two chats can then work on one project
+**Own copy for this chat** gives the chat its own files and its own git branch. Two chats can then work on one project
 at the same time.
 
 - The copy starts from the last commit. It is in `.tqarena/copies/` in your project, and git does not see it there.

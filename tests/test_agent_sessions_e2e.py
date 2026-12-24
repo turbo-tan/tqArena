@@ -3,7 +3,7 @@ import pytest
 from playwright.sync_api import expect
 
 from test_agent_sessions import lines
-from test_chat_scope_e2e import READ, ask, choose_folder, offered, plus
+from test_chat_scope_e2e import READ, ask, choose_folder, folder_menu, offered, plus
 
 pytestmark = [pytest.mark.e2e, pytest.mark.critical]
 
@@ -21,10 +21,9 @@ def project(browser, tmp_path, monkeypatch):
 
 
 def test_find_read_and_continue_an_old_session(page, engine, project):
-    expect(plus(page).locator('.old-sessions')).to_have_count(0)  # there is no folder yet
-    page.keyboard.press('Escape')
+    expect(page.locator('#projectFolder')).to_be_hidden()
     choose_folder(page, project, 'edit')
-    plus(page).locator('.old-sessions').click()
+    folder_menu(page, 'Old sessions')
     box = page.locator('#oldSessions')
     expect(box.locator('.session-row')).to_have_count(30)
     box.get_by_role('button', name='Show older (4 more)').click()
@@ -42,7 +41,7 @@ def test_find_read_and_continue_an_old_session(page, engine, project):
     box.get_by_role('button', name='Continue here').click()
     expect(box).to_have_count(0)
     expect(page.locator('.msg')).to_have_count(2)
-    expect(page.locator('#workspaceChips')).to_contain_text('project (read only)')
+    expect(page.locator('#projectFolder')).to_contain_text('project (read only)')
     ask(page, 'What did we do last?')
     sent = [m['content'] for m in engine.requests[-1]['body']['messages'] if m['role'] != 'system']
     assert sent[0] == 'Task 17' and sent[-1] == 'What did we do last?' and offered(engine) == READ
@@ -52,7 +51,7 @@ def test_find_read_and_continue_an_old_session(page, engine, project):
 def test_the_dialog_fits_the_screen(page, project, width):
     choose_folder(page, project, 'readonly')
     page.set_viewport_size({'width': width, 'height': 844})
-    plus(page).locator('.old-sessions').click()
+    folder_menu(page, 'Old sessions')
     page.locator('#oldSessions .session-row').first.click()
     page.locator('#oldSessions article').first.wait_for()
     box = page.locator('#oldSessions').bounding_box()
@@ -65,8 +64,30 @@ def test_a_slow_disk_shows_that_it_is_working(page, project):
     page.on('pageerror', lambda error: broken.append(str(error)))
     choose_folder(page, project, 'readonly')
     page.route('**/api/agent-sessions?*', lambda route: (page.wait_for_timeout(900), route.continue_()))
-    plus(page).locator('.old-sessions').click()
+    folder_menu(page, 'Old sessions')
     expect(page.locator('#oldSessions .skeleton')).to_be_visible()
     expect(page.locator('#oldSessions .session-row')).to_have_count(30)
     expect(page.locator('#oldSessions .skeleton')).to_have_count(0)
     assert broken == []
+
+
+def test_the_folder_dialog_offers_the_newest_sessions(page, project):
+    plus(page).locator('.attach-workspace').click()
+    picker = page.locator('#workspacePicker')
+    page.locator('#wsPathInput').fill('/nowhere')
+    expect(page.locator('#wsPresetSelect')).to_have_value('')
+    expect(page.locator('#wsSessions')).to_be_hidden()
+    page.locator('#wsPathInput').fill(str(project))
+    expect(picker.locator('.session-row')).to_have_count(3)
+    title = picker.locator('.session-row b').first.inner_text()
+    picker.locator('.session-row').first.click()
+    expect(picker).to_be_hidden()
+    box = page.locator('#oldSessions')
+    expect(box.locator('h3')).to_have_text(title)
+    box.get_by_role('button', name='All sessions').click()
+    expect(box.locator('.session-row')).to_have_count(30)
+    box.get_by_role('button', name='Close').click()
+    plus(page).locator('.attach-workspace').click()
+    page.locator('#wsPathInput').fill(str(project))
+    picker.get_by_role('button', name='Show all 34').click()
+    expect(box.locator('.session-row')).to_have_count(30)

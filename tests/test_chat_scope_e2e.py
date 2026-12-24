@@ -44,6 +44,12 @@ def switch(page, name):
     page.keyboard.press('Escape')
 
 
+def folder_menu(page, name):
+    """One line of the menu behind the folder beside the + button."""
+    page.locator('#projectFolder').click()
+    page.get_by_role('menu', name='Project folder').get_by_role('menuitem', name=name).click()
+
+
 def choose_folder(page, folder, mode):
     plus(page).locator('.attach-workspace').click()
     fill_folder(page, folder, mode)
@@ -72,7 +78,7 @@ def second_browser(browser, arena):
 
 def test_folder_and_mode_stay_in_their_chat(page, arena, engine, browser, tmp_path):
     first, second = folders(tmp_path, 'first_repo', 'second_repo')
-    chip = page.locator('#workspaceChips')
+    chip = page.locator('#projectFolder')
     choose_folder(page, first, 'edit')
     expect(chip).to_contain_text('first_repo (can change files)')
     one = ask(page, 'Question in the first chat')
@@ -99,11 +105,11 @@ def test_folder_and_mode_stay_in_their_chat(page, arena, engine, browser, tmp_pa
 
     other = second_browser(browser, arena)
     try:
-        expect(other.locator('#workspaceChips')).to_be_hidden()
+        expect(other.locator('#projectFolder')).to_be_hidden()
         open_listed(other, one)
-        expect(other.locator('#workspaceChips')).to_contain_text('first_repo (can change files)')
+        expect(other.locator('#projectFolder')).to_contain_text('first_repo (can change files)')
         open_listed(other, two)
-        expect(other.locator('#workspaceChips')).to_contain_text('second_repo (read only)')
+        expect(other.locator('#projectFolder')).to_contain_text('second_repo (read only)')
         generate(other, 'From another browser')
         expect(other.locator('.msg.asst')).to_have_count(3)
         finished(other)
@@ -183,7 +189,7 @@ def test_what_an_older_version_kept_in_the_browser_is_not_used(page, arena, engi
     other = page.context.new_page()
     other.goto(arena.url)
     expect(other.locator('.msg.asst')).to_have_count(1)
-    expect(other.locator('#workspaceChips')).to_be_hidden()
+    expect(other.locator('#projectFolder')).to_be_hidden()
     expect(other.locator('#toolChips')).to_be_empty()
     generate(other, 'Go on')
     expect(other.locator('.msg.asst')).to_have_count(2)
@@ -197,24 +203,25 @@ def test_plus_menu_switches_the_folder_of_this_chat(page, arena, engine, tmp_pat
     page.set_viewport_size({'width': width, 'height': 844})
     repo, = folders(tmp_path, 'plus_repo')
     entry = page.locator('#toolMenu').get_by_role('menuitemcheckbox', name='Project folder')
-    change = page.locator('#toolMenu').get_by_role('menuitem', name='Change folder or what the model can do')
+    change = page.locator('#projectFolder')
     plus(page)
     expect(entry).to_have_attribute('aria-checked', 'false')
-    expect(change).to_have_count(0)
+    expect(change).to_be_hidden()
     entry.click()
     fill_folder(page, repo, 'readonly')
     plus(page)
     expect(entry).to_have_attribute('aria-checked', 'true')
     expect(entry).to_contain_text('plus_repo')
     expect(entry).to_contain_text('read only')
-    change.click()
+    page.keyboard.press('Escape')
+    folder_menu(page, 'Change folder or access')
     expect(page.locator('#wsPathInput')).to_have_value(str(repo))
     fill_folder(page, repo, 'edit')
     plus(page)
     expect(entry).to_contain_text('can change files')
     entry.click()
     page.keyboard.press('Escape')
-    expect(page.locator('#workspaceChips')).to_be_hidden()
+    expect(page.locator('#projectFolder')).to_be_hidden()
     page.reload()
     plus(page)
     expect(entry).to_have_attribute('aria-checked', 'false')
@@ -234,14 +241,14 @@ def test_off_and_on_again_reach_the_server_in_that_order(page, arena, engine, tm
         else:
             route.continue_()
     page.route('**/settings', slow_off)
-    page.get_by_role('button', name='Stop using the project folder').click()
+    folder_menu(page, 'Stop using this folder')
     plus(page).locator('.attach-workspace').click()
     page.locator('#wsPathInput').fill(str(repo))
     page.locator('#wsModeSelect').select_option('edit')
     page.locator('#wsPickerApply').click()
     page.wait_for_timeout(500)  # long enough for a save that does not wait for the one before
     held.pop().continue_()
-    expect(page.locator('#workspaceChips')).to_contain_text('quick_repo (can change files)')
+    expect(page.locator('#projectFolder')).to_contain_text('quick_repo (can change files)')
     ask(page, 'With the folder')
     assert offered(engine) == CHANGE
 
@@ -254,7 +261,7 @@ def test_a_folder_that_is_not_allowed_is_refused_in_the_dialog(page, arena):
     expect(page.locator('#wsPickerError')).to_contain_text('This folder can not be used. Choose one inside /')
     expect(page.locator('#workspacePicker')).to_be_visible()
     page.locator('#wsPickerClose').click()
-    expect(page.locator('#workspaceChips')).to_be_hidden()
+    expect(page.locator('#projectFolder')).to_be_hidden()
 
 
 def test_a_tool_that_is_off_in_add_ins_is_gone_from_every_chat(page, arena, engine, browser):
@@ -330,7 +337,7 @@ def test_continue_in_a_new_chat_starts_without_folder_and_tools(page, arena, eng
     page.locator('.msg.asst').get_by_role('button', name='More for this message').click()
     page.get_by_role('menuitem', name='Continue in a new chat').click()
     page.wait_for_function('id => sessionId !== id', arg=one)
-    expect(page.locator('#workspaceChips')).to_be_hidden()
+    expect(page.locator('#projectFolder')).to_be_hidden()
     expect(page.locator('#toolChips')).to_be_empty()
     expect(page.locator('#notice')).to_contain_text('off in this new chat')
     generate(page, 'Go on here')
@@ -338,7 +345,7 @@ def test_continue_in_a_new_chat_starts_without_folder_and_tools(page, arena, eng
     finished(page)
     assert offered(engine) == set()
     open_listed(page, one)
-    expect(page.locator('#workspaceChips')).to_contain_text('fork_repo (can change files)')
+    expect(page.locator('#projectFolder')).to_contain_text('fork_repo (can change files)')
 
 
 def test_a_message_keeps_the_settings_it_was_sent_with(page, arena, engine, tmp_path):
@@ -350,7 +357,7 @@ def test_a_message_keeps_the_settings_it_was_sent_with(page, arena, engine, tmp_
     generate(page, 'HELD while settings change')
     expect(page.locator('.msg.asst')).to_contain_text('Held.')
     switch(page, 'Web search')
-    page.get_by_role('button', name='Stop using the project folder').click()
+    folder_menu(page, 'Stop using this folder')
     # Another chat cannot be opened while the answer comes, so the two never mix.
     open_listed(page, one)
     expect(page.locator('#notice')).to_contain_text('before you open another chat')
@@ -363,7 +370,7 @@ def test_a_message_keeps_the_settings_it_was_sent_with(page, arena, engine, tmp_
     page.reload()
     expect(page.locator('.msg.asst')).to_have_count(1)
     expect(page.locator('#toolChips')).to_be_empty()
-    expect(page.locator('#workspaceChips')).to_be_hidden()
+    expect(page.locator('#projectFolder')).to_be_hidden()
     assert [arena.get(f'/api/sessions/{sid}').json()['settings']['workspace_mode'] for sid in (one, two)] == ['off', 'off']
 
 
@@ -378,7 +385,7 @@ def test_a_chat_opened_while_a_message_is_prepared_does_not_get_it(page, arena, 
     page.wait_for_function('uploading === true')
     before = len(engine.requests)
     open_listed(page, one)
-    expect(page.locator('#workspaceChips')).to_contain_text('waiting_repo')
+    expect(page.locator('#projectFolder')).to_contain_text('waiting_repo')
     held.pop().continue_()
     expect(page.locator('#notice')).to_contain_text('not sent')
     assert len(engine.requests) == before
@@ -409,15 +416,37 @@ def test_the_folder_dialog_closes_when_another_chat_opens(page, arena, engine, t
     page.route(f'**/api/sessions/{clean}', lambda route: held.append(route))
     with page.expect_request(f'**/api/sessions/{clean}'):
         open_listed(page, clean)
-    page.locator('#workspaceChips .link').click()
+    folder_menu(page, 'Change folder or access')
     expect(page.locator('#workspacePicker')).to_be_visible()
     held.pop().continue_()
     page.wait_for_function('id => sessionId === id', arg=clean)
     expect(page.locator('#workspacePicker')).to_be_hidden()
-    expect(page.locator('#workspaceChips')).to_be_hidden()
+    expect(page.locator('#projectFolder')).to_be_hidden()
     assert arena.get(f'/api/sessions/{clean}/settings').json()['workspace_mode'] == 'off'
     ask(page, 'Still without a folder')
     assert offered(engine) == set()
+
+
+def test_the_list_of_chats_shows_which_chat_has_a_folder(page, arena, tmp_path):
+    repo, = folders(tmp_path, 'listed_repo')
+    plain = ask(page, 'Without a folder')
+    new_chat(page)
+    choose_folder(page, repo, 'edit')
+    one = ask(page, 'With a folder')
+    row = page.locator(f'.side-row[data-id="{one}"] .side-folder')
+    expect(row).to_have_attribute('data-mode', 'edit')
+    expect(row).to_have_attribute('title', f'{repo}\nThe model can change files')
+    expect(page.locator(f'.side-row[data-id="{plain}"] .side-folder')).to_have_count(0)
+    open_listed(page, plain)
+    expect(page.locator('#projectFolder')).to_be_hidden()
+    page.reload()
+    row.click()  # of a chat that is not open: it is opened first
+    page.get_by_role('menu', name='Project folder').get_by_role('menuitem', name='Stop using').click()
+    page.wait_for_function('id => sessionId === id', arg=one)
+    expect(row).to_have_count(0)
+    expect(page.locator('#projectFolder')).to_be_hidden()
+    page.wait_for_timeout(300)
+    assert arena.get(f'/api/sessions/{one}/settings').json()['workspace_mode'] == 'off'
 
 
 def test_enter_in_the_folder_dialog_uses_the_folder(page, arena, tmp_path):
@@ -426,7 +455,7 @@ def test_enter_in_the_folder_dialog_uses_the_folder(page, arena, tmp_path):
     page.locator('#wsPathInput').fill(str(repo))
     page.locator('#wsPathInput').press('Enter')
     expect(page.locator('#workspacePicker')).to_be_hidden()
-    expect(page.locator('#workspaceChips')).to_contain_text('enter_repo (read only)')
+    expect(page.locator('#projectFolder')).to_contain_text('enter_repo (read only)')
 
 
 def test_the_project_folder_is_first_and_in_view_on_a_low_phone(page, arena):

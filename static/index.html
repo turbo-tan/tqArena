@@ -280,7 +280,6 @@
     <span id="reviewHint" aria-live="polite"></span>
   </div>
   <div class="comp" id="mainComposer">
-    <div id="workspaceChips" class="chips" aria-label="Project folder" hidden></div>
     <div id="toolChips" class="chips" aria-label="Tools for this chat"></div>
     <div id="docChips" class="chips" aria-label="Documents in this chat"></div>
     <div id="attachments" class="chips" aria-label="Attachments"></div>
@@ -290,6 +289,7 @@
     <div class="composer-bottom">
       <button class="icon ghost" id="toolMenuToggle" data-icon="plus" type="button" disabled aria-label="Add files, documents and tools"></button>
       <div id="toolMenu" aria-label="Add files, documents and tools"></div>
+      <button class="icon ghost" id="projectFolder" data-icon="folder" type="button" hidden><span class="sr-only"></span></button>
       <button class="ghost chip-button" id="composerModel" type="button" aria-label="Choose model" hidden><span>Choose model</span></button>
       <label class="think-choice" id="thinkChoice" data-icon="think" hidden><span class="sr-only">Thinking</span><select id="composerThink" aria-label="Thinking">
         <option value="mixed" disabled>Thinking: mixed</option>
@@ -328,6 +328,7 @@
     <option value="readonly">Read files</option>
     <option value="edit">Read and change files, and run commands</option>
   </select></label>
+  <div id="wsSessions" class="stack" hidden></div>
   <p class="field-error" id="wsPickerError" role="alert" data-icon="warn" hidden>Enter a folder first.</p>
   <div class="dialog-actions">
     <button type="button" id="wsPickerClear">Turn off</button>
@@ -3041,7 +3042,7 @@ function renderToolChips() {
     node.dataset.toolChip = tool.id;
     return node;
   }));
-  renderWorkspaceChip();
+  window.chatFolder?.draw();
 }
 function renderToolMenu() {
   const menu = $("#toolMenu"), role = window.arenaAccount?.role || "owner", targets = composerTargets();
@@ -3056,7 +3057,6 @@ function renderToolMenu() {
     role === "owner" && toolOn("folder") && ui.el("button", {class: "tool-option attach-workspace", role: "menuitemcheckbox", icon: "folder", "data-tool": "folder",
       "aria-checked": String(folderOn()), "aria-label": "Project folder", "aria-description": folderOn() ? `${chatWorkdir}, ${folderMode()}` : undefined, onclick: () => { if (folderOn()) stopFolder(); else { toolMenu.close(); openWorkspacePicker(); } }},
       ui.el("span", {}, "Project folder", ui.el("small", {}, folderOn() ? `${chatWorkdir}, ${folderMode()}` : "Let the model work in one folder on this computer"))),
-    ...(role === "owner" && folderOn() ? folderMenu(item) : []),
     ...toolOptions().map(tool => {
       const all = targets.length > 0 && targets.every(p => p.tools.includes(tool.id)), some = targets.some(p => p.tools.includes(tool.id));
       if (tool.setup) return role === "owner" && item("tool-setup", tool.icon, tool.label, tool.detail, () => pictures.setup());
@@ -3071,20 +3071,11 @@ function renderToolMenu() {
   renderToolChips();
 }
 const toolMenu = ui.menu($("#toolMenuToggle"), $("#toolMenu"), {onOpen: () => { renderToolMenu(); refreshImageStatus(); }});
-const folderMode = () => chatWorkspaceMode === "edit" ? "can change files" : "read only";
+const folderMode = (mode = chatWorkspaceMode) => mode === "edit" ? "can change files" : "read only";
 function stopFolder() {
   chatWorkspaceMode = "off";
   renderToolMenu();
   saveChatSettings({workdir: chatWorkdir, workspace_mode: "off"}).catch(() => {});
-}
-function renderWorkspaceChip() {
-  const bar = $("#workspaceChips"), on = folderOn();
-  bar.hidden = !on;
-  if (!on) return bar.replaceChildren();
-  const name = chatWorkdir.split("/").filter(Boolean).pop() || chatWorkdir;
-  const node = chip("", stopFolder, "Stop using the project folder", {icon: "folder", title: chatWorkdir});
-  $("span", node).replaceWith(ui.el("button", {class: "link", onclick: () => openWorkspacePicker()}, `${name} (${folderMode()})`));
-  bar.replaceChildren(node);
 }
 window.arenaAuthReady.then(refreshImageStatus);
 async function refreshTools() {

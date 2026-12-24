@@ -195,10 +195,10 @@ window.arenaShell = (() => {
     title.title = known ? "Rename" : "";
     title.disabled = !known || document.body.dataset.arenaRole === "viewer";
   }
-  function row(id, name, {open, current: isCurrent, note, items}) {
+  function row(id, name, {open, current: isCurrent, note, items, folder}) {
     const button = ui.el("button", {class: "side-open", "aria-current": isCurrent ? "true" : undefined, onclick: () => run(open)},
       ui.el("span", {}, name), note && ui.el("small", {}, note));
-    const node = ui.el("div", {class: "side-row", "data-id": id}, button);
+    const node = ui.el("div", {class: "side-row", "data-id": id}, button, folder);
     if (items && document.body.dataset.arenaRole !== "viewer") {
       const more = ui.iconButton("more", "Menu for " + name, undefined, {class: "side-more"});
       ui.menu(more, items, {align: "end", label: "Menu for " + name});
@@ -227,7 +227,7 @@ window.arenaShell = (() => {
             {label: "Delete room", icon: "trash", danger: true, run: () => run(() => window.deleteArenaRoom(item.id))}]})
       : row(item.id, item.title || "Untitled chat", {
           current: current === "chat" && item.id === sessionId, open: () => { closeSidebar(); return openSession(item.id); },
-          items: () => chatItems(item)})));
+          folder: chatFolder.icon(item.id), items: () => chatItems(item)})));
     status.hidden = Boolean(shown.length);
     if (!shown.length) status.textContent = words ? "Nothing found." : inRoom ? "No rooms yet." : "No saved chats yet.";
     byId("sidebarLive").hidden = !agents.length;
@@ -278,7 +278,7 @@ window.arenaShell = (() => {
   async function refresh() {
     if (!started || document.hidden) return;
     const id = ++refreshId;
-    const [history, roomList, live] = await Promise.allSettled([api("/api/sessions?limit=30"), api("/api/rooms"), api("/api/client-sessions")]);
+    const [history, roomList, live] = await Promise.allSettled([api("/api/sessions?limit=30"), api("/api/rooms"), api("/api/client-sessions"), chatFolder.load()]);
     if (id !== refreshId) return;
     if (history.status === "fulfilled") chats = history.value;
     if (roomList.status === "fulfilled") rooms = roomList.value.rooms || [];
@@ -289,9 +289,13 @@ window.arenaShell = (() => {
       return;
     }
     if (found) await searchChats(false);
+    redraw();
+  }
+  function redraw() {
+    if (!started) return;
     const key = JSON.stringify([current, sessionId, window.currentArenaRoom?.()?.id, found,
       chats.map(c => [c.id, c.title, c.updated]), rooms.map(r => [r.id, r.title, r.summary, r.updated, r.participants?.map(p => p.slug)]),
-      agents.map(a => [a.id, a.title, a.status, a.connected])]);
+      agents.map(a => [a.id, a.title, a.status, a.connected]), chatFolder.key((found || chats).map(c => c.id))]);
     // Rebuild only after a change, so an open menu and the focus survive the timer.
     if (key === listKey) syncTitle();
     else { listKey = key; renderList(); }
@@ -318,7 +322,7 @@ window.arenaShell = (() => {
     setInterval(() => { if (!sidebar.hidden) refresh(); }, 15000);
   }
   return {
-    go, start, sync, refresh, roomTitle, chatItems, exportChat, deleteChat, isSavedChat, narrow,
+    go, start, sync, refresh, redraw, roomTitle, chatItems, exportChat, deleteChat, isSavedChat, narrow,
     get place() { return current; },
     // "chat" or "room": the one that was open last
     get talk() { return talk; },

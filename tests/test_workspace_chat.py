@@ -162,10 +162,10 @@ def test_workspace_picker_attaches_folder_and_persists(page, arena, tmp_path, mo
     page.locator("#wsPickerApply").click()
     expect(dlg).to_be_hidden()
 
-    chip = page.locator("#workspaceChips .attachment")
+    chip = page.locator("#projectFolder")
     expect(chip).to_be_visible()
     expect(chip).to_contain_text("demo_repo")
     expect(chip).to_contain_text("read only")
 
     page.reload()
-    expect(page.locator("#workspaceChips .attachment")).to_contain_text("demo_repo")
+    expect(page.locator("#projectFolder")).to_contain_text("demo_repo")

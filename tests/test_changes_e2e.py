@@ -3,7 +3,7 @@ import pytest
 from playwright.sync_api import expect
 
 from test_changes import new_repository, sh
-from test_chat_scope_e2e import choose_folder, plus
+from test_chat_scope_e2e import choose_folder, folder_menu
 
 pytestmark = [pytest.mark.e2e, pytest.mark.critical]
 
@@ -15,7 +15,7 @@ def repo(browser, tmp_path, monkeypatch):
 
 def open_changes(page, repo):
     choose_folder(page, repo, 'readonly')
-    plus(page).locator('.folder-changes').click()
+    folder_menu(page, 'Changes')
     return page.locator('#folderChanges')
 
 
