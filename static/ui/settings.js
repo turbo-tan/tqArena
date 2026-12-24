@@ -32,7 +32,7 @@
       ui.el("div", {class: "section-head"}, ui.el("h2", {}, "Appearance")),
       ui.el("div", {class: "card"}, setting("Theme", "System follows your computer.", modes),
         ui.el("div", {class: "setting stacked"}, ui.el("span", {}, "Colour"), colours),
-        setting("Christmas decoration", "A few snowflakes in the corner. Off when your computer asks for less motion.",
+        setting("Christmas decoration", "Snow, lights, a sleigh, and carrots while an answer is written. It stands still when your computer asks for less motion.",
           toggle("seasonSwitch", "Christmas decoration", now.season, season => arenaTheme.set({season})))));
     if (focus) $(focus.mode ? `[data-mode="${focus.mode}"]` : focus.accent ? `.swatch[data-accent="${focus.accent}"]` : "#seasonSwitch", $("#appearancePanel"))?.focus();
   }

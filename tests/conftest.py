@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import re
+import random
 import socket
 import subprocess
 import sys
@@ -45,9 +46,16 @@ BAD()
 
 
 def free_port():
-    with socket.socket() as sock:
-        sock.bind(('127.0.0.1', 0))
-        return sock.getsockname()[1]
+    # Below the range from which the system hands out ports: two test runs side by side, or an outgoing connection,
+    # could otherwise get the port between this check and the start of the server.
+    for port in random.SystemRandom().sample(range(20000, 32000), 100):
+        with socket.socket() as sock:
+            try:
+                sock.bind(('127.0.0.1', port))
+            except OSError:
+                continue
+            return port
+    raise RuntimeError('No free port')
 
 
 class EngineHandler(BaseHTTPRequestHandler):

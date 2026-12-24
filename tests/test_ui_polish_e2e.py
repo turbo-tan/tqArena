@@ -73,12 +73,25 @@ def test_one_look_for_every_page_and_loom(page):
     page.get_by_role('button', name='Christmas', exact=True).click()
     expect(root).to_have_attribute('data-accent', 'christmas')
     expect(root).to_have_attribute('data-theme', 'light')  # a colour does not change light or dark
-    expect(season).not_to_be_checked()
-    season.check()
-    assert page.evaluate("getComputedStyle(document.querySelector('#chatSidebar'), '::after').content") != 'none'
+    expect(season).to_be_checked()  # Christmas brings its decoration
+    assert page.evaluate("getComputedStyle(document.body, '::before').animationName") == 'season-snow'
+    expect(page.locator('.season-sleigh')).to_have_count(1)
+    shown = page.evaluate("""async () => {
+      const css = await (await fetch('/static/ui/season.css')).text(), names = [...css.matchAll(/url\\(([^)]+)\\)/g)].map(m => m[1]);
+      return Promise.all(names.map(name => new Promise(done => { const i = new Image(); i.onload = () => done(i.naturalWidth > 0); i.onerror = () => done(name); i.src = '/static/ui/' + name; })));
+    }""")
+    assert len(shown) == 6 and all(x is True for x in shown), shown
+    carrots = "getComputedStyle(document.querySelector('#mainComposer'), '::before').content"
+    assert page.evaluate(carrots) == 'none'
+    assert page.evaluate("document.querySelector('#stop').hidden = false, " + carrots) != 'none'
+    page.evaluate("document.querySelector('#stop').hidden = true")
+    page.emulate_media(reduced_motion='reduce')
+    assert page.evaluate("getComputedStyle(document.querySelector('.season-sleigh')).animationName") == 'none'
+    page.emulate_media(reduced_motion='no-preference')
     assert page.evaluate('document.documentElement.scrollHeight <= innerHeight')
 
     page.get_by_role('button', name='Violet', exact=True).click()
+    expect(season).not_to_be_checked()
     page.get_by_role('button', name='Dark', exact=True).click()
     page.get_by_role('tab', name='Chat', exact=True).click()
     page.get_by_role('switch', name='Expert controls').check()

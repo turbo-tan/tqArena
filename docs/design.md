@@ -176,7 +176,7 @@ theme.css.
 
 Theme choice: System (default for a new browser), Light, Dark. Saved choices are kept: `tqa.ui.v2.theme` (with
 `themeVersion: 1`, as before; older entries without it follow the system) and `tq.glass` are read as they are. All nine colours work in light and in dark. The Christmas
-decoration stays as a separate switch with its own key `tqa.season`, on for people who had chosen Christmas, never over text, off with reduced motion.
+decoration (`season.css`: snow, trees, town, lights, sleigh, carrots while an answer is written) comes and goes with the colour Christmas. A separate switch, key `tqa.season`, changes it for any colour. It is behind the page, takes no clicks and stands still with reduced motion.
 Blurred glass panels go: they caused the poor contrast. The colours stay.
 
 Type: the system font, `ui-monospace` for code. No downloaded font. 13 px small help, 14 px controls, 16 px messages

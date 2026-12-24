@@ -118,7 +118,7 @@ def test_shared_files_are_served_with_their_type(arena):
             reply = client.get('/static/ui/' + path.name)
             assert reply.status_code == 200, path.name
             assert reply.text == path.read_text()
-            assert reply.headers['content-type'].startswith({'.css': 'text/css', '.js': 'application/javascript'}[path.suffix])
+            assert reply.headers['content-type'].startswith({'.css': 'text/css', '.js': 'application/javascript', '.svg': 'image/svg+xml'}[path.suffix])
         for name in ('missing.css', 'theme.txt', '..%2findex.html', '%2e%2e/index.html', '../../pyproject.toml', '.theme.css'):
             assert client.get('/static/ui/' + name).status_code == 404, name
 

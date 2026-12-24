@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tasks - tqArena</title>
 <link rel="stylesheet" href="/static/ui/theme.css">
+<link rel="stylesheet" href="/static/ui/season.css">
 <link rel="stylesheet" href="/static/ui/ui.css">
 <link rel="stylesheet" href="/static/ui/tasks.css">
 <script src="/static/ui/theme.js"></script>
@@ -18,7 +19,11 @@ dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 10px;margin:0;f
 .title{font-size:var(--size-text);font-weight:600}
 .mute{color:var(--muted)}.small{font-size:var(--size-small)}
 .board-tools{display:flex;align-items:flex-start;gap:var(--space-3);margin-bottom:var(--space-3)}
-.project-buttons{flex:1;min-width:0}.project-picker{display:none}
+.project-picker{max-width:min(340px,100%)}.project-picker>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.project-tabs{flex:1;min-width:0}
+.project-row{display:flex;gap:2px}.project-row[hidden]{display:none}.project-row>:first-child{flex:1;min-width:0}
+.menu .project-row .project-pin{flex:none;width:var(--target);justify-content:center;padding:0;color:var(--muted)}
+.menu .project-row .project-pin[aria-checked=true]{background:var(--accent-soft);color:var(--accent)}.menu .project-row .project-pin::after{content:none}
+.project-menu>input{width:100%;margin-bottom:6px}.project-menu>.help{margin:6px 10px}
 .board-tools>.pri{margin-left:auto;white-space:nowrap}
 .board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:var(--space-3);overflow-x:auto}
 .col{display:flex;flex-direction:column;gap:10px;min-height:200px;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius);background:var(--raised)}
@@ -64,7 +69,7 @@ dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 10px;margin:0;f
 #taskChanges pre{max-height:32dvh;overflow:auto}
 @media(max-width:800px){
   main{padding-inline:var(--space-3)}.side:not(dialog){max-width:none}
-  .project-buttons{display:none}.project-picker{display:block;flex:1;min-width:0}
+  .project-tabs{display:none}.project-picker{flex:1;min-width:0;justify-content:flex-start}.project-picker>.chevron{margin-left:auto}
   .board{grid-template-columns:minmax(0,1fr);overflow:visible}.col{min-height:0}
   .chatlist{flex:1 1 100%}.split:has(.next)>.side{order:-1}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{min-height:0}
@@ -218,24 +223,62 @@ function missingTask() {
   $("view").replaceChildren(page);
 }
 
+// The projects: a list to search, and the pinned ones as tabs next to it. Pins belong to this browser.
+let projectMenu = null;
+function pinnedProjects() {
+  try { const names = JSON.parse(localStorage.getItem("tqa.projects.pinned")); return Array.isArray(names) ? names : []; } catch { return []; }
+}
+function projectPicker(projects) {
+  const labelOf = p => (p.name || "No project") + " (" + p.open + ")" + (p.needs_you ? ", " + p.needs_you + " for you" : "");
+  const choose = name => { project = name; render(); };
+  const current = projects.find(p => p.name === project), pins = pinnedProjects();
+  const button = el("button", {class: "project-picker", icon: "folder", "aria-label": "Project: " + (current ? labelOf(current) : "All projects")},
+    el("span", {}, current ? labelOf(current) : "All projects"), el("i", {class: "chevron", icon: "down"}));
+  const row = p => {
+    const name = p.name || "No project", pinned = pinnedProjects().includes(p.name);
+    const pin = el("button", {class: "project-pin", role: "menuitemcheckbox", icon: "pin", "aria-checked": String(pinned), "aria-label": "Show " + name + " as a tab", onclick: () => {
+      const names = pinnedProjects(), on = !names.includes(p.name);
+      try { localStorage.setItem("tqa.projects.pinned", JSON.stringify(on ? [...names, p.name] : names.filter(n => n !== p.name))); } catch {}
+      pin.setAttribute("aria-checked", String(on));
+    }});
+    return el("div", {class: "project-row", role: "none", "data-name": name.toLowerCase()},
+      el("button", {role: "menuitemradio", "aria-checked": String(project === p.name), onclick: () => choose(p.name)}, el("span", {}, labelOf(p))), pin);
+  };
+  projectMenu = ui.menu(button, () => {
+    const none = el("p", {class: "help", hidden: true, role: "status"}, "No project with this name.");
+    const rows = projects.map(row);
+    const search = el("input", {type: "search", "aria-label": "Search projects", placeholder: "Search projects", autocomplete: "off", oninput: () => {
+      const words = search.value.trim().toLowerCase();
+      for (const node of rows) node.hidden = !node.dataset.name.includes(words);
+      none.hidden = rows.some(node => !node.hidden);
+    }, onkeydown: event => {
+      // In the field, Home and End move the cursor. Enter takes the first project that is left.
+      if (["Home", "End"].includes(event.key)) event.stopPropagation();
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      rows.find(node => !node.hidden)?.querySelector("button").click();
+    }});
+    return [search, el("button", {role: "menuitemradio", "aria-checked": String(project === null), onclick: () => choose(null)}, el("span", {}, "All projects")), ...rows, none];
+  }, {label: "Projects", onOpen: node => {
+    node.classList.add("project-menu");
+    node.addEventListener("toggle", event => { if (event.newState === "closed") render(); });
+    setTimeout(() => node.querySelector("input").focus());
+  }});
+  const tabs = pins.map(name => projects.find(p => p.name === name)).filter(Boolean);
+  return [button, tabs.length > 0 && el("div", {class: "row project-tabs", role: "group", "aria-label": "Pinned projects"},
+    el("button", {"aria-pressed": String(project === null), onclick: () => choose(null)}, "All"),
+    ...tabs.map(p => el("button", {"aria-pressed": String(project === p.name), onclick: () => choose(p.name)}, labelOf(p))))];
+}
+
 async function renderBoard(revision) {
   const projects = (await api("GET", "/api/loom/projects")).projects;
   if (revision !== renderRevision) return;
   if (project !== null && !projects.some(p => p.name === project)) project = null;
   const tasks = (await api("GET", "/api/loom/tasks" + (project !== null ? "?project=" + encodeURIComponent(project) : ""))).tasks;
   if (revision !== renderRevision) return;
-  const filters = [{name: null, label: "All projects"}, ...projects.map(p => ({
-    name: p.name,
-    label: (p.name || "No project") + " (" + p.open + ")" + (p.needs_you ? ", " + p.needs_you + " for you" : ""),
-  }))];
-  const chooseProject = (name) => { project = name; render(); };
+  if (projectMenu?.isOpen()) return;  // it draws the board again when it closes
   const picker = el("div", {class: "board-tools"},
-    el("div", {class: "row project-buttons", role: "group", "aria-label": "Projects"},
-      filters.map(({name, label}) => el("button", {"aria-pressed": String(project === name),
-        onclick: () => chooseProject(name)}, label))),
-    el("select", {class: "project-picker", "aria-label": "Project filter",
-      onchange: (event) => chooseProject(filters[event.target.selectedIndex].name)},
-      filters.map(({name, label}) => el("option", {selected: project === name}, label))),
+    ...projectPicker(projects),
     el("button", {class: "pri", icon: "plus", onclick: () => newTask().catch(fail)}, "New task"));
   const cols = [
     ["For you", "needs", t => ["review", "blocked"].includes(t.state)],

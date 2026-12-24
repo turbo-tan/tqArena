@@ -393,7 +393,8 @@ UI_TYPES = {"theme.css": "text/css", "ui.css": "text/css", "chat.css": "text/css
             "addins.js": "application/javascript", "coding.js": "application/javascript", "features.js": "application/javascript",
             "setup.js": "application/javascript", "documents.js": "application/javascript", "library.js": "application/javascript",
             "accounts.js": "application/javascript", "engine.js": "application/javascript", "tasks.js": "application/javascript", "tasks.css": "text/css",
-            "notebook.js": "application/javascript", "notebook.css": "text/css"}
+            "notebook.js": "application/javascript", "notebook.css": "text/css", "season.css": "text/css",
+            **{f"season-{name}.svg": "image/svg+xml" for name in ("trees", "town", "sleigh", "carrots", "lights-1", "lights-2")}}
 
 
 @app.get("/static/ui/{name}")

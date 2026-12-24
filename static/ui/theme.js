@@ -45,14 +45,23 @@ window.arenaTheme = (() => {
     try {
       if (known(MODES, mode)) localStorage.setItem("tqa.ui.v2", JSON.stringify({...savedUI(), themeVersion: 1, theme: mode}));
       if (known(COLOURS, colour)) {
-        // Choosing another colour does not silently change the decoration.
-        if (read("tqa.season") === null) localStorage.setItem("tqa.season", get().season ? "on" : "off");
+        // The colour Christmas brings its decoration along, and it leaves with it. The switch changes it for any colour.
+        if (colour === "christmas" || get().colour === "christmas") localStorage.setItem("tqa.season", colour === "christmas" ? "on" : "off");
         localStorage.setItem("tq.glass", colour);
       }
       if (typeof season === "boolean") localStorage.setItem("tqa.season", season ? "on" : "off");
     } catch {}
     apply();
   }
+  // Lights and sleigh of the Christmas decoration (season.css). A page in a frame leaves them to the page around it.
+  if (window.top === window) document.addEventListener("DOMContentLoaded", () => {
+    for (const name of ["season-lights", "season-sleigh"]) {
+      const part = document.createElement("div");
+      part.className = name;
+      part.setAttribute("aria-hidden", "true");
+      document.body.append(part);
+    }
+  });
   prefersDark.addEventListener("change", apply);
   // Other tabs and the pages shown in a frame follow at once: they get a storage event for every change.
   window.addEventListener("storage", event => {

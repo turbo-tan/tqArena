@@ -119,9 +119,8 @@ def test_mobile_project_filter_and_primary_task_action(page, arena):
     page.set_viewport_size({'width': 360, 'height': 640})
     page.goto(arena.url + '/loom')
     expect(page.get_by_role('button', name='New task', exact=True)).to_be_in_viewport()
-    projects = page.get_by_label('Project filter')
-    expect(projects).to_be_visible()
-    projects.select_option(label='Launch (1)')
+    page.get_by_role('button', name='Project: All projects').click()
+    page.get_by_role('menuitemradio', name='Launch (1)').click()
     expect(page.get_by_role('button', name='Check launch', exact=False)).to_be_visible()
     expect(page.get_by_role('button', name='Check rollback', exact=False)).to_have_count(0)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -214,6 +213,39 @@ def test_task_link_survives_sign_in(page, arena):
     dialog.get_by_role('button', name='Sign in', exact=True).click()
     expect(page.frame_locator('#loomFrame').get_by_text('Vault-protected task', exact=True)).to_be_visible()
     assert f'task={task}' in page.url
+
+
+@pytest.mark.e2e
+def test_projects_can_be_searched_and_pinned_as_tabs(page, arena):
+    from test_loom import task_room
+    for name in ('Launch', 'Operations', 'Website'):
+        task_room(arena, title='Work on ' + name, project=name)
+    page.goto(arena.url + '/loom')
+    tabs = page.get_by_role('group', name='Pinned projects')
+    expect(page.locator('.card')).to_have_count(3)
+    expect(tabs).to_have_count(0)
+    page.get_by_role('button', name='Project: All projects').click()
+    search = page.get_by_role('searchbox', name='Search projects')
+    expect(search).to_be_focused()
+    search.fill('zzz')
+    expect(page.get_by_text('No project with this name.')).to_be_visible()
+    search.fill('OPER')
+    expect(page.get_by_role('menuitemradio', name='Launch')).to_be_hidden()
+    pin = page.get_by_role('menuitemcheckbox', name='Show Operations as a tab')
+    pin.click()
+    expect(pin).to_have_attribute('aria-checked', 'true')  # pinning keeps the list open
+    search.press('Enter')
+    expect(page.locator('.card')).to_have_count(1)
+    expect(tabs.get_by_role('button', name='Operations')).to_have_attribute('aria-pressed', 'true')
+    page.reload()
+    tabs.get_by_role('button', name='Operations').click()
+    expect(page.locator('.card')).to_have_count(1)
+    tabs.get_by_role('button', name='All', exact=True).click()
+    expect(page.locator('.card')).to_have_count(3)
+    page.get_by_role('button', name='Project: All projects').click()
+    page.get_by_role('menuitemcheckbox', name='Show Operations as a tab').click()
+    page.keyboard.press('Escape')
+    expect(tabs).to_have_count(0)
 
 
 @pytest.mark.e2e
