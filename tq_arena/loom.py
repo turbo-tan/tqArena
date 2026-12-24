@@ -194,8 +194,7 @@ class Loom:
         row = next((r for r in self.store().control_list("api_keys") if r["id"] == kid and SCOPE in r.get("scopes", [])), None)
         if not row or row.get("revoked"):
             raise LoomError("Agent key not found", 404)
-        row["revoked"] = True
-        self.store().control_put("api_keys", row["digest"], row)
+        self.store().control_update("api_keys", row["digest"], revoked=True)
         return self.create_agent({"name": row["agent"], "runtime": row.get("runtime", ""), "rooms": row["rooms"],
                                   **({"profile_id": row["profile_id"]} if row.get("profile_id") else {})})
 
@@ -208,8 +207,9 @@ class Loom:
         if not record or record.get("revoked") or SCOPE not in record.get("scopes", []):
             raise LoomError("Invalid, revoked or non-agent key", 401)
         if (record.get("last_seen") or 0) < time.time() - 60:
-            record["last_seen"] = time.time()
-            self.store().control_put("api_keys", record["digest"], record)
+            record = self.store().control_update("api_keys", record["digest"], last_seen=time.time())
+            if not record or record.get("revoked"):
+                raise LoomError("Invalid, revoked or non-agent key", 401)
         return record
 
     @staticmethod
@@ -805,8 +805,7 @@ def install(server, rooms):
         if not row:
             raise HTTPException(404, "Agent key not found")
         loom.models.stop(row["agent"])
-        row["revoked"] = True
-        server.get_store().control_put("api_keys", row["digest"], row)
+        server.get_store().control_update("api_keys", row["digest"], revoked=True)
         return {"ok": True}
 
     @router.post("/api/loom/models/{name}/stop", dependencies=host)

@@ -2,12 +2,14 @@
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
 
 import httpx
 import pytest
 
 from test_production_safety import run
 from test_team import accounts  # noqa: F401  (a fixture)
+from tq_arena.store import DuckDBStore
 from tq_arena.vault import CredentialVault
 
 USER, SECRET = 'owner', 'correct horse battery staple'
@@ -242,3 +244,54 @@ def test_every_new_route_that_writes_decides_who_may_use_it():
             undecided.append(route.path)
     assert undecided == []
     assert {'/api/config', '/api/changes/commit', '/api/copies', '/api/loom/local-agents/connect', '/api/setup/sessions/{sid}/apply'} <= guarded
+
+
+def revoke_after_the_read(store, monkeypatch, namespace, key):
+    """The key is revoked by somebody else between the moment it is read and the moment its last use is written."""
+    read, done = store.control_get, []
+
+    def control_get(space, name):
+        value = read(space, name)
+        if (space, name) == (namespace, key) and not done:
+            done.append(1)
+            store.control_put(namespace, key, value | {'revoked': True})
+        return value
+    monkeypatch.setattr(store, 'control_get', control_get)
+    return lambda: read(namespace, key)
+
+
+def test_a_revoked_agent_key_stays_revoked(tmp_path, monkeypatch):
+    from tq_arena.loom import SCOPE, Loom, LoomError
+    from tq_arena.provider import digest
+    store, loom = DuckDBStore(tmp_path / 'a.db'), Loom.__new__(Loom)
+    loom.s = SimpleNamespace(get_store=lambda: store)
+    key = digest('tqa_fixture')
+    store.control_put('api_keys', key, {'id': 'k', 'agent': 'ada', 'digest': key, 'scopes': [SCOPE], 'revoked': False, 'last_seen': None})
+    saved = revoke_after_the_read(store, monkeypatch, 'api_keys', key)
+    request = SimpleNamespace(headers={'authorization': 'Bearer tqa_fixture'})
+    try:
+        loom.principal(request)
+    except LoomError:
+        pass
+    assert saved()['revoked'] is True, 'the old record was written over the revocation'
+    with pytest.raises(LoomError, match='revoked'):
+        loom.principal(request)
+    store.close()
+
+
+def test_a_model_agent_that_is_running_does_not_undo_the_revocation(tmp_path, monkeypatch):
+    from tq_arena.loom import SCOPE
+    from tq_arena.loom_runner import ModelAgents
+    store, models = DuckDBStore(tmp_path / 'a.db'), ModelAgents.__new__(ModelAgents)
+    models.s, models.active_tasks = SimpleNamespace(get_store=lambda: store), {}
+    store.control_put('api_keys', 'd', {'id': 'k', 'agent': 'ada', 'runtime': 'model', 'profile_id': 'p', 'digest': 'd', 'scopes': [SCOPE], 'revoked': False, 'last_seen': None})
+    found = models.record
+
+    def record(name):
+        row = found(name)
+        store.control_put('api_keys', 'd', row | {'revoked': True})
+        return row
+    monkeypatch.setattr(models, 'record', record)
+    models.note('ada', 'working')
+    assert store.control_get('api_keys', 'd')['revoked'] is True and store.control_get('api_keys', 'd')['last_seen']
+    store.close()

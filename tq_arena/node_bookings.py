@@ -191,11 +191,8 @@ def install(server, ops):
     @router.delete("/api/ops/nodes/{ident}", dependencies=host)
     async def revoke(ident: str):
         owner()
-        node = ops.store.control_get("ops_nodes", ident)
-        if not node:
+        if not ops.store.control_update("ops_nodes", ident, revoked=True):
             raise HTTPException(404, "Node not found")
-        node["revoked"] = True
-        ops.store.control_put("ops_nodes", ident, node)
         return {"revoked": ident}
 
     @router.post(POLL_PATH)
@@ -211,8 +208,9 @@ def install(server, ops):
             raise HTTPException(422, "A result requires the current booking ID")
         now = time.time()
         if now - (node["last_seen"] or 0) >= 30:
-            node["last_seen"] = now
-            ops.store.control_put("ops_nodes", node["id"], node)
+            node = ops.store.control_update("ops_nodes", node["id"], last_seen=now)
+            if not node or node["revoked"]:
+                raise HTTPException(401, "Invalid or revoked node credential")
         job = ops.store.ops_node_lease(node, payload.job_id, payload.result, eligible, now)
         if payload.result:
             ops.notify()

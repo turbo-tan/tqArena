@@ -1013,8 +1013,7 @@ def install(server):
         )
         if not row:
             raise HTTPException(404, "Key not found")
-        row["revoked"] = True
-        server.get_store().control_put("api_keys", row["digest"], row)
+        server.get_store().control_update("api_keys", row["digest"], revoked=True)
         return {"ok": True}
 
     @router.post("/api/provider/profiles/{pid}/verify-tools", dependencies=host)

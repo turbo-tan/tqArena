@@ -109,7 +109,7 @@ class ModelAgents:
             store.control_put("loom_task_worker_status", task_id, dict(status, owner=name))
         rec = self.record(name)
         if rec:  # a model agent is "seen" whenever Arena runs it
-            rec["last_seen"] = time.time(); store.control_put("api_keys", rec["digest"], rec)
+            store.control_update("api_keys", rec["digest"], last_seen=time.time())
 
     def engine_problem(self, rec):
         """why this model agent cannot run now ("" = it can): its profile / engine is missing or not allowed"""

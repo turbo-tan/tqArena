@@ -23,6 +23,15 @@ class ControlStore:
             [namespace, key, json.dumps(body, allow_nan=False), time.time()],
         )
 
+    def control_update(self, namespace, key, **changes):
+        """Changes some fields of a record as it is now, not as somebody read it earlier. Returns the record, or None."""
+        with self._lock:
+            body = self.control_get(namespace, key)
+            if body is not None:
+                body.update(changes)
+                self.control_put(namespace, key, body)
+            return body
+
     def control_put_if_absent(self, namespace, key, body):
         return bool(self._q(
             "INSERT INTO control_records VALUES (?,?,?,?) ON CONFLICT(namespace,key) DO NOTHING RETURNING key",
