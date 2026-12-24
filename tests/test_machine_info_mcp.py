@@ -28,7 +28,7 @@ def test_fleet_comes_from_a_file_outside_the_repo(monkeypatch, tmp_path):
 
 def test_no_tracked_text_names_a_private_place():
     """The repository is public: no home folder, private repository or machine of the people who write it."""
-    listed = subprocess.run(['git', '-C', str(ROOT), 'grep', '-nIE', r'/home/[a-z]+/|/Users/[a-z]+/|tan[l]lm|tan[_]llama|"188"|nano[N]emo', '--',
+    listed = subprocess.run(['git', '-C', str(ROOT), 'grep', '-nIE', r'/home/[a-z]+/|/Users/[a-z]+/|tan[l]lm|tan[_]llama|"18[8]"|nano[N]emo', '--',
                              '.', ':!static/vendor', ':!tests/vendor', ':!uv.lock'], capture_output=True, text=True)
     if listed.returncode > 1:
         pytest.skip('not a git checkout')
