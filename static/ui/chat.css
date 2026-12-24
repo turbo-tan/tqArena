@@ -190,15 +190,9 @@ details.think.expanded>div{max-height:40vh}
 .searches .citation span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .searches .citation small{flex:none;color:var(--muted)}
 .msg.asst:not(:has(>:not([hidden]))){display:none}
-.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}
-.md :is(p,ul,ol,blockquote,table){margin:.7em 0}.md :is(ul,ol){padding-left:1.5em}
-.md :is(h1,h2,h3,h4){margin:1.2em 0 .5em}.md h1{font-size:22px}.md h2{font-size:19px}.md h3{font-size:17px}.md h4{font-size:var(--size-text)}
 #runEvidence blockquote{margin:0;max-height:30dvh;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap}
-:is(.md,#runEvidence) blockquote{padding-left:var(--space-3);border-left:3px solid var(--line);color:var(--muted)}
-.md :not(pre)>code{padding:2px 5px;border-radius:var(--radius-small);background:var(--raised);font-size:.9em}
-.md pre{position:relative;max-width:100%;margin:.8em 0;padding:14px 14px 58px;border-radius:var(--radius);overflow:auto;background:var(--code);color:var(--on-code);font-size:var(--size-small);line-height:1.5}
-.md img{max-width:100%;height:auto;border-radius:var(--radius)}
-.md table{display:block;max-width:100%;overflow-x:auto}.md :is(td,th){border:1px solid var(--line);padding:6px 10px;font-size:var(--size-control)}
+#runEvidence blockquote{padding-left:var(--space-3);border-left:3px solid var(--line);color:var(--muted)}
+.md pre{padding-bottom:58px}
 .cbar{position:sticky;left:0;display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 -46px;font-family:var(--font)}
 .cbar button{min-height:32px;padding:3px 10px;font-size:var(--size-small)}
 .team-answer-label{margin-bottom:var(--space-1);color:var(--muted);font-size:var(--size-small);font-weight:600}

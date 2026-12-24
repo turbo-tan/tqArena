@@ -214,3 +214,29 @@ def test_task_link_survives_sign_in(page, arena):
     dialog.get_by_role('button', name='Sign in', exact=True).click()
     expect(page.frame_locator('#loomFrame').get_by_text('Vault-protected task', exact=True)).to_be_visible()
     assert f'task={task}' in page.url
+
+
+@pytest.mark.e2e
+def test_messages_are_formatted_and_each_person_has_a_colour(page, arena):
+    from test_loom import agent, ok, task_room, verb
+    one, two = agent(arena, 'one')['key'], agent(arena, 'two')['key']
+    first, second = task_room(arena), task_room(arena)
+    text = '1. **Load:** keep `<= 2` calls\n   - one per item\n\nline one\nline two `GET /x/<id>`, <id> stays\n\n<img src=x onerror="window.bad=1"><script>window.bad=1</script>\n\n[site](https://example.test) [bad](javascript:window.bad=1)'
+    ok(verb(arena, one, 'add_task_comment', task_id=first, body=text))
+    ok(verb(arena, two, 'add_task_comment', task_id=first, body='plain answer'))
+    ok(verb(arena, two, 'add_task_comment', task_id=second, body='here I am first'))
+    assert arena.post(f'/api/rooms/{first}/comment', {'content': 'my *own* words'}).status_code < 300
+    page.goto(arena.url + '/loom?task=' + first)
+    message = page.locator('.msg').filter(has_text='Load:')
+    expect(message.locator('ol strong')).to_have_text('Load:')
+    expect(message.locator('ol ul li')).to_have_text('one per item')
+    expect(message.locator('code').first).to_have_text('<= 2')
+    assert 'line one\nline two' in message.inner_text() and '<id> stays' in message.inner_text()
+    assert message.locator('img,script').count() == 0 and page.evaluate('window.bad') is None
+    assert message.locator('a').first.get_attribute('rel') == 'noopener noreferrer'
+    assert not (message.locator('a', has_text='bad').get_attribute('href') if message.locator('a', has_text='bad').count() else '')
+    colour = "n => getComputedStyle(n.querySelector('.by b')).color"
+    shades = {name: page.locator('.msg').filter(has=page.locator('.by b', has_text=name)).last.evaluate(colour) for name in ('@one', '@two', 'You')}
+    assert len(set(shades.values())) == 3
+    page.goto(arena.url + '/loom?task=' + second)
+    assert page.locator('.msg').filter(has_text='here I am first').evaluate(colour) == shades['@two']  # the same in every task

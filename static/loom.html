@@ -37,10 +37,9 @@ dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 10px;margin:0;f
 .task-activity-body{margin-top:6px;padding-top:8px;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .task-activity ol{margin:8px 0 0;padding-left:20px}.task-activity li+li{margin-top:4px}
 .booking{display:grid;gap:7px;padding:10px;border:1px solid var(--line);border-radius:var(--radius)}.booking button{justify-self:start}
-.msg{display:flex;flex-direction:column;gap:2px}
-.msg .body{padding:9px 13px;border:1px solid transparent;border-radius:var(--radius);background:var(--raised);white-space:pre-wrap;overflow-wrap:anywhere}
-.msg[data-kind=human] .body{background:var(--accent-soft)}.msg[data-kind=plan] .body{border-color:var(--line);background:var(--surface)}
-.msg[data-kind=gate] .body{border-color:var(--warn);background:var(--warn-soft)}.msg[data-kind=result] .body{border-color:var(--good);background:var(--surface)}
+.msg{--who:var(--accent);display:grid;gap:var(--space-1);padding:10px 14px;border:1px solid color-mix(in srgb,var(--who) 22%,var(--surface));border-left:3px solid var(--who);border-radius:var(--radius);background:color-mix(in srgb,var(--who) 6%,var(--surface))}
+.msg .by b{color:var(--who)}.msg .body{min-width:0;overflow-wrap:anywhere}
+.msg[data-kind=gate]{border-color:var(--warn);border-left-color:var(--who)}.msg[data-kind=result]{border-color:var(--good);border-left-color:var(--who)}
 .next{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--warn);border-radius:var(--radius);background:var(--warn-soft)}
 .next h3{color:var(--warn);font-size:var(--size-control)}
 .steps{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.steps i{height:6px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--good)}.steps i.cur{background:var(--warn)}
@@ -141,6 +140,8 @@ dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 10px;margin:0;f
   <div id="taskChangesEvidence" class="list"></div>
 </dialog>
 
+<script src="/static/vendor/marked.min.js"></script>
+<script src="/static/vendor/purify.min.js"></script>
 <script src="/static/ui/ui.js"></script>
 <script src="/static/ui/tasks.js"></script>
 <script>
@@ -313,10 +314,24 @@ async function move(state, note) {
   } catch (e) { fail(e); }
 }
 
+// Every agent keeps its colour in all tasks and chats: its place in the list of agents decides.
+const people = [];
+function knowAgents(agents) {
+  people.splice(0, people.length, ...new Set([...agents].sort((a, b) => a.created - b.created).map(a => a.agent)));
+}
+function colourOf(author) {
+  if (!people.includes(author)) people.push(author);
+  return `var(--person-${people.indexOf(author) % 6 + 1})`;
+}
+function message(m) {
+  const node = el("article", {class: "msg", "data-kind": m.kind},
+    el("span", {class: "by mute small"}, el("b", {}, m.author === "human" ? "You" : "@" + m.author), ({plan: ", plan", gate: ", check", result: ", result"}[m.kind] || "") + ", " + when(m.created)),
+    el("div", {class: "body md"}, ui.markdown(m.content, {comment: true})));
+  if (m.author !== "human") node.style.setProperty("--who", colourOf(m.author));
+  return node;
+}
 function thread(messages) {
-  return messages.filter(m => m.content).map(m => el("article", {class: "msg", "data-kind": m.kind},
-    el("span", {class: "mute small"}, (m.author === "human" ? "You" : "@" + m.author) + ({plan: ", plan", gate: ", check", result: ", result"}[m.kind] || "") + ", " + when(m.created)),
-    el("div", {class: "body"}, m.content)));
+  return messages.filter(m => m.content).map(message);
 }
 
 function composer(rid, label) {
@@ -642,6 +657,7 @@ async function openChanges(task) {
 async function renderTask(task, revision, background) {
   const view = $("view");
   const [card, room, agents] = await Promise.all([api("GET", `/api/rooms/${task}/task`), api("GET", `/api/rooms/${task}`), api("GET", "/api/loom/agents")]);
+  knowAgents(agents.agents);
   if (revision !== renderRevision) return;
   const previous = view.dataset.task === task ? view.querySelector(".task-activity") : null;
   if (previous && background && ($("taskChanges").open || document.activeElement?.tagName === "TEXTAREA" || previous.contains(document.activeElement))) {
@@ -731,7 +747,8 @@ async function renderChats() {
   const before = $("view").querySelector(".thread[data-agent] textarea");
   if (before) drafts[before.closest(".thread").dataset.agent] = before.value;
   if (before && document.activeElement === before && before.closest(".thread").dataset.agent === openChat) return;
-  const chats = (await api("GET", "/api/loom/chats")).chats;
+  const [{chats}, {agents}] = await Promise.all([api("GET", "/api/loom/chats"), api("GET", "/api/loom/agents")]);
+  knowAgents(agents);
   if (tab !== "chats") return;
   if (!chats.length) {
     return $("view").replaceChildren(ui.empty("No agents yet. Add one, then you can write to it here.",

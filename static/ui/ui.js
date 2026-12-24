@@ -299,5 +299,18 @@ window.ui = (() => {
     }
     return part;
   }
-  return {el, field, fit, safeHtml, iconButton, menu, confirm, tell, ask, notice, busy, loading, empty};
+  // Markdown as page content. A comment keeps its line breaks, and what looks like HTML in it, such as <id>, stays readable.
+  function markdown(text, {comment = false} = {}) {
+    if (!window.marked || !window.DOMPurify) return el("pre", {}, text);
+    const options = {};
+    if (comment) {
+      options.gfm = options.breaks = true;
+      options.renderer = new marked.Renderer();
+      options.renderer.html = token => el("i", {}, token.text ?? token).innerHTML;
+    }
+    const part = safeHtml(marked.parse(text, options));
+    for (const link of part.querySelectorAll("a")) { link.target = "_blank"; link.rel = "noopener noreferrer"; }
+    return part;
+  }
+  return {el, field, fit, markdown, safeHtml, iconButton, menu, confirm, tell, ask, notice, busy, loading, empty};
 })();

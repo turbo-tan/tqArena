@@ -56,6 +56,9 @@ def test_text_and_buttons_are_readable(mode, colour):
         pairs += [(t[name], t[ground], 4.5, f'{name} on {ground}') for name in ('text', 'muted', 'good', 'warn', 'bad', 'accent')]
         pairs.append((t['control'], t[ground], 3, f'field border on {ground}'))
     pairs += [(t[f'person-{n}'], t['surface'], 4.5, f'person {n}') for n in range(1, 7)]
+    for name in ('accent', *(f'person-{n}' for n in range(1, 7))):  # a message on the tasks page: 6 % of the colour of its writer
+        ground = mix(t[name], t['surface'], .06)
+        pairs += [(t[ink], ground, 4.5, f'{ink} in a message of {name}') for ink in (name, 'text', 'muted', 'accent')]
     weak = [f'{what}: {contrast(a, b):.2f}' for a, b, limit, what in pairs if contrast(a, b) < limit]
     assert not weak
 

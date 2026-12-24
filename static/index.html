@@ -1569,17 +1569,7 @@ function renderMd(target, text, p = null, message = null, final = true) {
     code.textContent = artifact.src;
     pre.append(code);
     target.replaceChildren(pre);
-  } else if (window.marked && window.DOMPurify)
-    target.replaceChildren(ui.safeHtml(marked.parse(text)));
-  else {
-    const pre = document.createElement("pre");
-    pre.textContent = text;
-    target.replaceChildren(pre);
-  }
-  $$("a", target).forEach((a) => {
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-  });
+  } else target.replaceChildren(ui.markdown(text));
   if (message?.docRefs) window.arenaDocCites?.(target, message.docRefs);
   if (message?.evidence_sources > 0 && message.evidence_run_id) window.arenaKnowledgeCites?.(target, message.evidence_run_id);
   if (!final) return;
