@@ -250,7 +250,7 @@ def open_local(server, port, url, no_open, serve=False, log_level=None):
     print(url, flush=True)
     if no_open and not serve:
         return
-    if responding(port):
+    if responding(port) or url.startswith((startup.running(server.DATA) or "-") + "/"):
         if not no_open:
             open_browser(url)
         return
@@ -279,20 +279,33 @@ def open_local(server, port, url, no_open, serve=False, log_level=None):
                 timeout_graceful_shutdown=5)
 
 
+def usable_port(first=7860):
+    """The first port from here on that is free, or where a tqArena answers already."""
+    for port in range(first, first + 100):
+        if responding(port) or port_free(port):
+            return port
+    raise SystemExit("No free port was found. Choose one with --port.")
+
+
 def launch(server, first=7860):
     """`tqarena` without options: open the tqArena that runs already, else start one on the first free port."""
     if url := startup.running(server.DATA):  # on whichever port it was started
         print(f"tqArena is already running at {url}")
         return open_browser(url)
-    for port in range(first, first + 100):
-        running = responding(port)
-        if running or port_free(port):
-            break
-    else:
-        raise SystemExit("No free port was found. Choose one with --port.")
-    print("tqArena is already running. It opens in your browser:" if running
+    port = usable_port(first)
+    print("tqArena is already running. It opens in your browser:" if responding(port)
           else "tqArena opens in your browser. Keep this window open while you use it; Ctrl+C stops it.")
     open_local(server, port, f"http://127.0.0.1:{port}/", False, log_level="warning")
+
+
+def place(server, port, serve):
+    """(port, address) for `tqarena setup`: the tqArena of this data folder with the address it has, also https; else the
+    port that was asked for; else the first one that can be used."""
+    url = startup.running(server.DATA)
+    if url and port in (None, urlsplit(url).port):
+        return urlsplit(url).port, url
+    port = port or (usable_port() if serve else 7860)
+    return port, f"http://127.0.0.1:{port}"
 
 
 def command(server, name, *argv):
@@ -305,7 +318,7 @@ def command(server, name, *argv):
 
 def cli(server, argv):
     parser = argparse.ArgumentParser(prog="tqarena setup")
-    parser.add_argument("--port", type=int, default=urlsplit(startup.running(server.DATA) or "").port or 7860, help="Browser port for the Arena service")
+    parser.add_argument("--port", type=int, help="Browser port for the Arena service (default 7860, or the next free one)")
     parser.add_argument("--no-open", action="store_true", help="Print the URL without opening a browser")
     parser.add_argument("--serve", action="store_true", help="Start Arena on loopback after setup even with --no-open")
     parser.add_argument("--guided", action="store_true", help="Open the connection wizard without a terminal prompt")
@@ -318,12 +331,13 @@ def cli(server, argv):
         copy.write_bytes(Path(__file__).with_name("listen.py").read_bytes())
     if not args.auto and (args.endpoint or args.model or args.unlock_file):
         parser.error("--endpoint, --model, and --unlock-file require --auto")
-    if not 1 <= args.port <= 65535:
+    if args.port is not None and not 1 <= args.port <= 65535:
         parser.error("Choose a valid TCP port")
+    args.port, base = place(server, args.port, args.serve or not args.no_open)
     if args.guided:
         if args.auto:
             parser.error("Choose either --guided or --auto")
-        return open_local(server, args.port, f"http://127.0.0.1:{args.port}/?setup=1", args.no_open, args.serve)
+        return open_local(server, args.port, f"{base}/?setup=1", args.no_open, args.serve)
     if args.auto:
         unlocked_for_setup = False
         try:
@@ -346,10 +360,10 @@ def cli(server, argv):
                 server.vault.lock()
         query = urlencode({"start_model": selected["model"], "connection": selected["engine_id"]})
         print(f"Default model: {selected['model']} ({row['name']})", flush=True)
-        return open_local(server, args.port, f"http://127.0.0.1:{args.port}/?{query}", args.no_open, args.serve)
+        return open_local(server, args.port, f"{base}/?{query}", args.no_open, args.serve)
     if server.vault.configured and not server.vault.unlocked:
-        print(f"Sign in at http://127.0.0.1:{args.port}/?setup=1 to use discovery with the encrypted configuration.")
-        return open_local(server, args.port, f"http://127.0.0.1:{args.port}/?setup=1", args.no_open, args.serve)
+        print(f"Sign in at {base}/?setup=1 to use discovery with the encrypted configuration.")
+        return open_local(server, args.port, f"{base}/?setup=1", args.no_open, args.serve)
     rows, clients = asyncio.run(discover(server))
     ready = []
     for row in rows:
@@ -358,7 +372,7 @@ def cli(server, argv):
             ready.extend((row, model) for model in row["models"])
     for client in clients:
         print(f"{client['name']}: Setup needed. {client['detail']}")
-    url = f"http://127.0.0.1:{args.port}/?setup=1"
+    url = f"{base}/?setup=1"
     if ready:
         for index, (row, model) in enumerate(ready, 1):
             print(f"  {index}. {row['name']} / {model}")
@@ -372,5 +386,5 @@ def cli(server, argv):
             parser.error("Choose a listed model")
         row, model = ready[int(choice or "1") - 1]
         selected = save_selection(server, row, model)
-        url = f"http://127.0.0.1:{args.port}/?" + urlencode({"start_model": selected["model"], "connection": selected["engine_id"]})
+        url = f"{base}/?" + urlencode({"start_model": selected["model"], "connection": selected["engine_id"]})
     open_local(server, args.port, url, args.no_open, args.serve)

@@ -6,7 +6,7 @@ tqArena product preview
    run sh Start-Arena.command (Linux). If a desktop blocks the script,
    open a terminal in this folder and run
 
-   uv run --locked tqarena setup --guided --port 7862
+   uv run --locked tqarena setup --guided
 
 3. Select a running local model and Start chatting. If you have no model
    yet, open Notebooks in the sidebar.
@@ -16,5 +16,6 @@ tqArena product preview
 
 For chat you need a separate model server such as tqserve. Image generation
 also needs a configured image engine. No model weights are included.
-The default port is 7860. Use a different port if another copy is running.
+tqArena opens at http://localhost:7860. When another program uses that port it
+takes the next free one and prints the address. --port chooses one yourself.
 To shut down the server you started, press Ctrl+C in its terminal.

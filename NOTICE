@@ -1,0 +1,33 @@
+tqArena is licensed under the Apache License 2.0, see LICENSE.
+
+It contains the following work of others. The files are in static/vendor/, each with its own licence next to it or in its head.
+The packages that uv installs (uv.lock) are not part of this repository and bring their own licences.
+
+DOMPurify 3.4.16                      static/vendor/purify.min.js
+  (c) Cure53 and other contributors
+  Apache License 2.0 and Mozilla Public License 2.0, text: static/vendor/DOMPurify-LICENSE
+  https://github.com/cure53/DOMPurify
+  Contains helper code of Babel, Copyright (c) 2014-present, Facebook, Inc., MIT License
+
+highlight.js 11.12.0                  static/vendor/highlight.min.js, static/vendor/github-dark.min.css (theme GitHub Dark)
+  Copyright (c) 2006, Ivan Sagalaev; (c) 2006-2026 Josh Goebel and other contributors
+  BSD 3-Clause License, text: static/vendor/highlight-LICENSE
+  https://github.com/highlightjs/highlight.js
+
+marked 12.0.2                         static/vendor/marked.min.js
+  Copyright (c) 2018+, MarkedJS; Copyright (c) 2011-2024, Christopher Jeffrey
+  MIT License, text with the notice for Markdown, Copyright (c) 2004, John Gruber: static/vendor/marked-LICENSE.md
+  https://github.com/markedjs/marked
+
+three.js 0.160.1                      static/vendor/three/ (three.min.js, three.module.min.js, examples/jsm/)
+  Copyright (c) 2010-2023 three.js authors
+  MIT License, text: static/vendor/three/LICENSE
+  https://github.com/mrdoob/three.js
+  With these parts of others:
+  - FXAA 3.11, examples/jsm/shaders/FXAAShader.js: Copyright (c) 2014-2015, NVIDIA CORPORATION. All rights reserved.
+    Its licence (three conditions, no warranty) is in the head of the shader in that file
+  - lil-gui 0.17.0, examples/jsm/libs/lil-gui.module.min.js: George Michael Brower, MIT License
+  - Helvetiker fonts, examples/fonts/: Copyright (c) 2004 by MAGENTA Ltd. All Rights Reserved.
+    Text of the licence: static/vendor/three/examples/fonts/LICENSE
+
+The tests use copies of DOMPurify, highlight.js and marked in tests/vendor/, with the same licences next to them.

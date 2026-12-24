@@ -1,6 +1,7 @@
 """The CLI shares Arena discovery and leaves a saved connection intact."""
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -67,3 +68,60 @@ def test_live_tqserve_lease_is_local_and_checked(tmp_path, engine, monkeypatch):
     path.rename(root / "other")
     path.symlink_to(root / "other")
     assert list(discovery.live_leases(root)) == []
+
+
+def guided(monkeypatch, tmp_path, *argv):
+    """What `tqarena setup --guided` opens in the browser, and the ports it would start on."""
+    from types import SimpleNamespace
+
+    import uvicorn
+    from tq_arena import discovery
+
+    opened, started = [], []
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(discovery, "open_browser", opened.append)
+    monkeypatch.setattr(uvicorn, "run", lambda *a, port, **k: started.append(port))
+    app = SimpleNamespace(state=SimpleNamespace())
+    discovery.cli(SimpleNamespace(DATA=tmp_path, app=app, startup_problem=lambda: None), ["--guided", *argv])
+    return opened, started
+
+
+def test_guided_setup_opens_the_tqarena_that_runs_with_https(monkeypatch, tmp_path):
+    import socket
+
+    from tq_arena.startup import remember
+
+    with socket.create_server(("127.0.0.1", 0)) as running:
+        port = running.getsockname()[1]
+        remember(tmp_path, "127.0.0.1", port, tls=True)
+        assert guided(monkeypatch, tmp_path) == ([f"https://127.0.0.1:{port}/?setup=1"], [])
+        assert guided(monkeypatch, tmp_path, "--port", str(port)) == ([f"https://127.0.0.1:{port}/?setup=1"], [])
+
+
+def test_guided_setup_takes_the_next_port_when_another_program_has_7860(monkeypatch, tmp_path, capsys):
+    import pytest
+    from tq_arena import discovery
+
+    monkeypatch.setattr(discovery, "responding", lambda port: False)
+    monkeypatch.setattr(discovery, "port_free", lambda port: port > 7861)
+    assert guided(monkeypatch, tmp_path)[1] == [7862]
+    assert "http://127.0.0.1:7862/?setup=1" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="7861 is already in use"):  # a port that was asked for is not replaced
+        guided(monkeypatch, tmp_path, "--port", "7861")
+
+
+def test_the_first_page_of_the_download_names_the_port_of_the_readme():
+    root = Path(__file__).parents[1]
+    text = (root / "OPEN-ME.txt").read_text()
+    assert "localhost:7860" in text and "7862" not in text and "localhost:7860" in (root / "README.md").read_text()
+
+
+def test_the_notice_names_every_library_that_comes_with_it():
+    root = Path(__file__).parents[1]
+    notice = (root / "NOTICE").read_text()
+    vendor = root / "static/vendor"
+    for file in vendor.iterdir():
+        assert f"static/vendor/{file.name}" in notice, file.name
+    for head in ("purify.min.js", "highlight.min.js", "marked.min.js"):
+        version = re.search(r"v?(\d+\.\d+\.\d+)", (vendor / head).read_text()[:200])[1]
+        assert version in notice, head
