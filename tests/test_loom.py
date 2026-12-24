@@ -396,10 +396,10 @@ def test_hindsight_provider_wire_format(arena, tmp_path):
 
 def test_local_agent_presets_and_refusals(arena):
     rows = {r['runtime']: r for r in arena.get('/api/loom/local-agents').json()['agents']}
-    assert set(rows) == {'claude_code', 'codex', 'opencode', 'hermes', 'kiro', 'rest'} and rows['rest']['installed']
+    assert set(rows) == {'claude_code', 'codex', 'antigravity', 'opencode', 'hermes', 'kiro', 'rest'} and rows['rest']['installed']
     assert arena.post('/api/loom/local-agents/connect', {'runtime': 'codex'}).status_code == 422  # no one-click for codex
     a = agent(arena, 'w')
-    assert set(a['connect']) == {'claude_code', 'codex', 'opencode', 'hermes', 'kiro', 'rest'}
+    assert set(a['connect']) == {'claude_code', 'codex', 'antigravity', 'opencode', 'hermes', 'kiro', 'rest'}
     assert all(a['key'] in line for line in a['connect'].values())
 
 

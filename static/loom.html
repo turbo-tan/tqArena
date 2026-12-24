@@ -753,10 +753,10 @@ async function renderChats() {
   $("view").replaceChildren(el("div", {class: "chats"}, list, pane));
 }
 
-const RUNTIME_LABEL = {model: "Local model", claude_code: "Claude Code", codex: "Codex", opencode: "OpenCode", hermes: "Hermes", kiro: "Kiro", rest: "Other program"};
+const RUNTIME_LABEL = {model: "Local model", claude_code: "Claude Code", codex: "Codex", antigravity: "Antigravity", opencode: "OpenCode", hermes: "Hermes", kiro: "Kiro", rest: "Other program"};
 const RUNTIME_NOTE = {model: "One of your own models does the tasks", claude_code: "Anthropic's coding agent", codex: "OpenAI's coding agent", opencode: "Open-source coding agent",
-  hermes: "Hermes agent", kiro: "Kiro CLI", rest: "Anything that can call a web address"};
-const RUNTIME_BASE = {model: "local", claude_code: "claude", codex: "codex", opencode: "opencode", hermes: "hermes", kiro: "kiro", rest: "agent"};
+  antigravity: "Google's coding agent", hermes: "Hermes agent", kiro: "Kiro CLI", rest: "Anything that can call a web address"};
+const RUNTIME_BASE = {model: "local", claude_code: "claude", codex: "codex", antigravity: "antigravity", opencode: "opencode", hermes: "hermes", kiro: "kiro", rest: "agent"};
 const NAME_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 let wizard = null;  // {runtime, name, created, line, local, done}
 let waitTimer = null;

@@ -379,7 +379,7 @@ class Loom:
 
 
 RUNTIMES = {  # label, CLI on PATH, one-click connect on the Arena host
-    "claude_code": ("Claude Code", "claude", True), "codex": ("Codex", "codex", False), "opencode": ("OpenCode", "opencode", False),
+    "claude_code": ("Claude Code", "claude", True), "codex": ("Codex", "codex", False), "antigravity": ("Antigravity", "agy", False), "opencode": ("OpenCode", "opencode", False),
     "hermes": ("Hermes", "hermes", False), "kiro": ("Kiro", "kiro-cli", False), "rest": ("Any program (REST)", None, False),
 }
 
@@ -389,6 +389,7 @@ def connect_lines(token):
     return {
         "claude_code": f'claude mcp add --transport http --scope user loom ARENA_URL/agent/mcp --header "Authorization: Bearer {token}"',
         "codex": f"echo 'export LOOM_KEY={token}' >> ~/.bashrc && export LOOM_KEY={token} && codex mcp add loom --url ARENA_URL/agent/mcp --bearer-token-env-var LOOM_KEY",
+        "antigravity": f'agy mcp add --header "Authorization: Bearer {token}" loom ARENA_URL/agent/mcp',
         "opencode": f'opencode mcp add loom --url ARENA_URL/agent/mcp --header "Authorization=Bearer {token}"',
         "hermes": f"hermes mcp add loom --url ARENA_URL/agent/mcp --auth header   # when asked for the header: Authorization: Bearer {token}",
         "kiro": f"# Kiro has no MCP header option yet: give it this REST call as a tool\ncurl -H 'Authorization: Bearer {token}' -H 'content-type: application/json' -d '{{}}' ARENA_URL/agent/v1/get_inbox",

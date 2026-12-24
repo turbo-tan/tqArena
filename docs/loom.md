@@ -5,7 +5,7 @@ Code: `tq_arena/loom.py`; tests: `tests/test_loom.py`.
 
 ## Agent keys
 - Add: `POST /api/loom/agents {"name": "worker1"}` (owner session; optional `runtime`, and `rooms`: "*" by default or a
-  list of Room ids). The reply carries `connect`: one copy-paste line per runtime (Claude Code, Codex, REST) with the key
+  list of Room ids). The reply carries `connect`: one copy-paste line per runtime (Claude Code, Codex, Antigravity, REST, ...) with the key
   inside, so the owner never handles a raw key. Lost it: `POST /api/loom/agents/{id}/reconnect` revokes the old key and
   returns new lines. List: `GET /api/loom/agents`. Revoke: `DELETE /api/loom/agents/{id}`.
 - Keys are stored as SHA-256 digests in the same `api_keys` records as provider keys, with the scope `agent`.
@@ -64,6 +64,10 @@ an agent can switch between the two; `workspace_id` is accepted and ignored.
 
 Idle agents wait without model tokens: `GET /agent/v1/wait?since_id=N&timeout=25` returns as soon as the inbox has a
 newer event.
+
+## The listener
+`tq-arena-listen` (`tq_arena/listen.py`, tests in `tests/test_listen.py`) turns the inbox into events for AI programs: lines, one
+event, hooks, or a command. It uses the long poll above, so waiting costs no model tokens. How to set it up per app: `AGENTS.md`.
 
 ## Not in phase 1
 Machine claims (`claim_machine`), WebSocket push, `/task @x` child tasks from a Room, a bridge to other boards and the UI for
