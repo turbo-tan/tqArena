@@ -132,3 +132,9 @@ def test_no_page_loads_anything_from_another_host():
 
 def test_the_wheel_takes_the_whole_static_folder():
     assert '"static" = "tq_arena/static"' in (ROOT / 'pyproject.toml').read_text()
+
+
+def test_every_page_has_the_icon_and_it_is_the_one_of_the_readme():
+    for path in (ROOT / 'static').glob('*.html'):
+        assert '<link rel="icon" type="image/svg+xml" href="/static/ui/icon.svg">' in path.read_text(), path.name
+    assert (UI / 'icon.svg').read_text() == (ROOT / 'docs/assets/tqarena-mark.svg').read_text()

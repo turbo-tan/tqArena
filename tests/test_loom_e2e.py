@@ -234,6 +234,7 @@ def test_projects_can_be_searched_and_pinned_as_tabs(page, arena):
     pin = page.get_by_role('menuitemcheckbox', name='Show Operations as a tab')
     pin.click()
     expect(pin).to_have_attribute('aria-checked', 'true')  # pinning keeps the list open
+    assert pin.evaluate("node => getComputedStyle(node, '::after').content") == 'none'  # the pin itself shows it, no tick
     search.press('Enter')
     expect(page.locator('.card')).to_have_count(1)
     expect(tabs.get_by_role('button', name='Operations')).to_have_attribute('aria-pressed', 'true')

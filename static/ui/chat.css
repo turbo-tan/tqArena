@@ -10,7 +10,7 @@ body{display:flex;height:100dvh;overflow:hidden}
 }
 .side-head{display:flex;align-items:center;justify-content:space-between}
 .logo{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--target);padding:0 6px;color:var(--text);font-size:var(--size-text);font-weight:600;text-decoration:none}
-.logo svg{width:18px;height:18px;color:var(--accent)}
+.logo img{width:22px;height:22px}
 #chatSidebar nav{display:grid;gap:2px}
 #chatSidebar nav a,.side-open{
   display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--target);padding:6px 10px;border-radius:var(--radius);

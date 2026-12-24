@@ -173,7 +173,7 @@ class Ops:
         machines = table(["Machine", "Resource", "State", "Taken by", "For", "Since", "Until", "Claim"], rows, "") if rows else \
             '<div id=empty class=empty-state><p><b>No machines yet: add one.</b> Then agents can take turns on it, and you can book it for a task.</p></div>'
         return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
-<title>Machines - tqArena</title>
+<title>Machines - tqArena</title><link rel="icon" type="image/svg+xml" href="/static/ui/icon.svg">
 <link rel=stylesheet href="/static/ui/theme.css"><link rel=stylesheet href="/static/ui/ui.css"><link rel=stylesheet href="/static/ui/tasks.css"><script src="/static/ui/theme.js"></script>
 </head><body><div id=notice hidden></div><header id=tasksHeader></header><main id=view role=tabpanel aria-label=Machines class=board-page>
 <div class=section-head><div><h2>Machines</h2><p class=help>One agent or person at a time uses the GPU or the CPU of a machine.</p></div>

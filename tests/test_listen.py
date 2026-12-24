@@ -112,6 +112,17 @@ def test_a_message_keeps_an_agent_awake_once_in_a_row(board):
     assert board.hook(hookEventName='PreInvocation') == {}
 
 
+def test_every_session_gets_the_message_and_a_subagent_gets_none(board):
+    board.say('@w for all')
+    assert board.hook(hookEventName='PreInvocation', conversationId='sub', isSubagent=True) == {}
+    for call in ({'hookEventName': 'PreInvocation', 'conversationId': 'a'}, {'hookEventName': 'PreInvocation', 'conversationId': 'b'},
+                 {'hook_event_name': 'UserPromptSubmit', 'session_id': 'c'}):
+        assert 'for all' in json.dumps(board.hook(**call)), call
+        assert board.hook(**call) == {}
+    once = board.start('--once')
+    assert once.wait(5) == 0 and 'for all' in once.lines.get(timeout=1)
+
+
 def test_run_hands_over_the_events_and_stops_at_the_limit(board, tmp_path):
     out, script = tmp_path / 'out', tmp_path / 'command.py'
     script.write_text(f'import sys\nopen({str(out)!r}, "a").write(sys.stdin.read() + "\\n")\n')

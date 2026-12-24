@@ -35,8 +35,13 @@ class Refused(Exception):
 class Board:
     def __init__(self, url, key):
         self.url, self.key, self.read = url.rstrip("/"), key, 0
-        folder = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "tqarena-listen"
-        self.shown_file = folder / (hashlib.sha256(f"{self.url} {key}".encode()).hexdigest()[:16] + ".shown")
+        self.folder = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "tqarena-listen"
+        self.reader = "listener"
+
+    @property
+    def shown_file(self):
+        """How far this reader has seen the events. Two sessions of one agent are two readers: neither hides an event from the other."""
+        return self.folder / (hashlib.sha256(f"{self.url} {self.key} {self.reader}".encode()).hexdigest()[:16] + ".shown")
 
     def call(self, path, body=None, timeout=4):
         request = urllib.request.Request(self.url + "/agent/v1/" + path, None if body is None else json.dumps(body).encode(),
@@ -70,8 +75,11 @@ class Board:
 
     def show(self, events):
         if events and events[-1]["id"] != self.shown:
-            self.shown_file.parent.mkdir(parents=True, exist_ok=True)
+            self.folder.mkdir(parents=True, exist_ok=True)
             self.shown_file.write_text(str(events[-1]["id"]))
+            for old in self.folder.glob("*.shown"):  # sessions that ended long ago
+                if time.time() - old.stat().st_mtime > 30 * 86400:
+                    old.unlink(missing_ok=True)
 
 
 def line(event):
@@ -115,12 +123,13 @@ def hook(board):
         call = {}
     camel = "hookEventName" in call  # Antigravity; Claude Code and Codex write hook_event_name
     name = call.get("hookEventName") or call.get("hook_event_name") or ""
+    board.reader = f"session {call.get('conversationId') or call.get('session_id') or ''}"
     answer = {}
     try:
         starting = name == "SessionStart"
         events = [e for e in board.unread() if starting or e["id"] > board.shown]
         again = call.get("stop_hook_active") or call.get("continuationActive")
-        if events and not call.get("parentConversationId"):
+        if events and not call.get("parentConversationId") and not call.get("isSubagent"):
             text = "\n".join([HEAD.format(f"{len(events)} new"), *map(line, events)])
             if name == "Stop":
                 # Only a message keeps the agent working, and only once in a row: two agents must not keep each other awake.
