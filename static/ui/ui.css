@@ -3,7 +3,7 @@
 *,*::before,*::after{box-sizing:border-box}
 *{scrollbar-color:var(--control) transparent;scrollbar-width:thin}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--text);font:400 var(--size-control)/1.5 var(--font);-webkit-text-size-adjust:100%}
+body{background:var(--page);color:var(--text);font:400 var(--size-control)/1.5 var(--font);-webkit-text-size-adjust:100%}
 /* The hidden attribute wins over any display value below. */
 [hidden]{display:none!important}
 h1,h2,h3,h4{margin:0;font-weight:600;line-height:1.25}

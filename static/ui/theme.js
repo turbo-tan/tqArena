@@ -4,7 +4,7 @@
 window.arenaTheme = (() => {
   const COLOURS = [
     ["blue", "Blue"], ["graphite", "Graphite"], ["violet", "Violet"], ["ocean", "Ocean"],
-    ["eco", "Green"], ["pink", "Pink"], ["christmas", "Christmas"], ["classic", "Classic"],
+    ["eco", "Green"], ["pink", "Pink"], ["christmas", "Christmas"], ["classic", "Classic"], ["glass", "Blue glass"],
   ];
   const MODES = [["system", "System"], ["light", "Light"], ["dark", "Dark"]];
   const root = document.documentElement;

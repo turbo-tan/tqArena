@@ -4,6 +4,7 @@
    Measured contrast: tests/test_ui_theme.py reads this file and fails when a pair gets too weak. */
 :root{
   color-scheme:light;
+  --page:var(--bg);
   --bg:#f7f8fa;--surface:#ffffff;--raised:#eef0f4;--line:#d5d9e1;--control:#7b8494;
   --text:#1a1f29;--muted:#565f6e;
   --good:#17693a;--warn:#805000;--bad:#b3261e;--on-bad:#ffffff;
@@ -37,6 +38,7 @@
 :root[data-accent=pink],.swatch[data-accent=pink]{--accent:#b02a6b}
 :root[data-accent=christmas],.swatch[data-accent=christmas]{--accent:#a8282c}
 :root[data-accent=classic],.swatch[data-accent=classic]{--accent:#4a4fc4}
+:root[data-accent=glass],.swatch[data-accent=glass]{--accent:#1f5aa8}
 :root[data-theme=dark][data-accent=graphite],:root[data-theme=dark] .swatch[data-accent=graphite]{--accent:#c3cad6}
 :root[data-theme=dark][data-accent=violet],:root[data-theme=dark] .swatch[data-accent=violet]{--accent:#c0a4ff}
 :root[data-theme=dark][data-accent=ocean],:root[data-theme=dark] .swatch[data-accent=ocean]{--accent:#6fd0e6}
@@ -44,6 +46,7 @@
 :root[data-theme=dark][data-accent=pink],:root[data-theme=dark] .swatch[data-accent=pink]{--accent:#ff9cc8}
 :root[data-theme=dark][data-accent=christmas],:root[data-theme=dark] .swatch[data-accent=christmas]{--accent:#ff9d96}
 :root[data-theme=dark][data-accent=classic],:root[data-theme=dark] .swatch[data-accent=classic]{--accent:#a9b1ff}
+:root[data-theme=dark][data-accent=glass],:root[data-theme=dark] .swatch[data-accent=glass]{--accent:#96d0ff}
 /* A colour also tints the page, the cards and the lines. The shades are about as bright as the ones of Blue, so text stays as readable. */
 :root[data-accent=graphite]{--bg:#eff0f3;--surface:#f9fafb;--raised:#e7e9ec;--line:#c4c9d1}
 :root[data-accent=violet]{--bg:#f3effb;--surface:#fcfbfe;--raised:#ece6f8;--line:#d1c7e6}
@@ -59,6 +62,14 @@
 :root[data-theme=dark][data-accent=pink]{--bg:#2a0c1b;--surface:#341424;--raised:#441e31;--line:#5a2f44}
 :root[data-theme=dark][data-accent=christmas]{--bg:#2c0d0e;--surface:#361416;--raised:#461f21;--line:#5c3032}
 :root[data-theme=dark][data-accent=classic]{--bg:#111239;--surface:#191a42;--raised:#252652;--line:#363869}
+:root[data-accent=glass]{--bg:#e6f0fc;--surface:#f8fbff;--raised:#dce9f8;--line:#b9cde6}
+/* Blue glass, dark: the only look with light in the page background. --page may hold colours up to the brightest one that
+   text still reads on: the test measures every colour in it. */
+:root[data-theme=dark][data-accent=glass]{
+  --bg:#12305c;--surface:#173a6d;--raised:#1e4880;--line:#38609a;--control:#93add4;--text:#f0f6ff;--muted:#bfd1ea;
+  --good:#86e0a8;--warn:#f7c878;--bad:#ffb3ac;--accent-soft:color-mix(in srgb,var(--accent) 16%,var(--surface));
+  --page:radial-gradient(760px 520px at 88% -8%,#2b5386,transparent 64%) fixed,radial-gradient(900px 600px at -6% 108%,#22509a,transparent 64%) fixed,linear-gradient(160deg,#0d2750 0%,#14346a 52%,#1b4585 100%) fixed,var(--bg);
+}
 /* The dot of a label in a document: the same name always gets the same hue, --h. */
 .doc-topic{--topic:hsl(var(--h,0) 60% 50%)}
 :root{

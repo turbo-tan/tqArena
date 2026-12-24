@@ -8,7 +8,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / 'static/ui'
 THEME = (UI / 'theme.css').read_text()
-COLOURS = ('blue', 'graphite', 'violet', 'ocean', 'eco', 'pink', 'christmas', 'classic')
+COLOURS = ('blue', 'graphite', 'violet', 'ocean', 'eco', 'pink', 'christmas', 'classic', 'glass')
 
 
 def rgb(value):
@@ -58,6 +58,25 @@ def test_text_and_buttons_are_readable(mode, colour):
     pairs += [(t[f'person-{n}'], t['surface'], 4.5, f'person {n}') for n in range(1, 7)]
     weak = [f'{what}: {contrast(a, b):.2f}' for a, b, limit, what in pairs if contrast(a, b) < limit]
     assert not weak
+
+
+def test_text_is_readable_on_the_brightest_part_of_the_page():
+    t = tokens('dark', 'glass')
+    spots = re.findall(r'#[0-9a-f]{6}', t['page'])
+    assert len(spots) >= 3
+    weak = [(name, spot, round(contrast(t[name], spot), 2)) for spot in spots for name in ('text', 'muted', 'accent')
+            if contrast(t[name], spot) < 4.5]
+    assert not weak
+
+
+def test_every_page_shows_the_page_background():
+    # The Notebook once had colours of its own: opening it looked like another program.
+    assert 'body{background:var(--page)' in (UI / 'ui.css').read_text()
+    for name in ('index', 'loom', 'notebook', 'benchmarks', 'calendar'):
+        page = (ROOT / f'static/{name}.html').read_text()
+        assert '/static/ui/theme.css' in page and '/static/ui/ui.css' in page and '/static/ui/theme.js' in page, name
+        styles = ''.join(re.findall(r'<style>(.*?)</style>', page, re.S))
+        assert not re.search(r'(?:^|[,}\s])body\{[^}]*background', styles), name
 
 
 def test_every_colour_has_its_own_accent():

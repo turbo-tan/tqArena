@@ -157,8 +157,9 @@ Until all pages are converted, theme.css also defines the old names as aliases: 
 | Pink (`pink`) | #b02a6b | #ff9cc8 |
 | Christmas (`christmas`) | #a8282c | #ff9d96 |
 | Classic (`classic`) | #4a4fc4 | #a9b1ff |
+| Blue glass (`glass`) | #1f5aa8 | #96d0ff; in dark the page has a soft blue light in the background (`--page`) |
 
-Contrast, calculated for all eight colours in both themes on page, surface and raised (lowest value found):
+Contrast, calculated for the eight plain colours in both themes on page, surface and raised (lowest value found):
 
 | Pair | Needed | Light | Dark |
 |---|---|---|---|
@@ -174,7 +175,7 @@ These are calculated from the values, not measured on a page. `tests/test_ui_the
 theme.css.
 
 Theme choice: System (default for a new browser), Light, Dark. Saved choices are kept: `tqa.ui.v2.theme` (with
-`themeVersion: 1`, as before; older entries without it follow the system) and `tq.glass` are read as they are. All eight colours work in light and in dark. The Christmas
+`themeVersion: 1`, as before; older entries without it follow the system) and `tq.glass` are read as they are. All nine colours work in light and in dark. The Christmas
 decoration stays as a separate switch with its own key `tqa.season`, on for people who had chosen Christmas, never over text, off with reduced motion.
 Blurred glass panels go: they caused the poor contrast. The colours stay.
 
