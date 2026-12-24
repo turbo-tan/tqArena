@@ -367,11 +367,21 @@ def test_scrolling_up_pauses_follow_and_jump_restores_it(page):
 
 
 def test_enter_to_send_preference_respects_ime(page, engine):
-    page.locator('#prompt').fill('Default Enter makes a newline')
-    page.locator('#prompt').press('Enter')
+    prompt = page.locator('#prompt')
+    prompt.fill('Shift+Enter starts a new line')
+    prompt.press('Shift+Enter')
     assert not engine.requests
     go(page, 'settings', 'chat')
-    page.get_by_role('switch', name='Enter sends the message').check()
+    switch = page.get_by_role('switch', name='Enter sends the message')
+    expect(switch).to_be_checked()  # the default
+    switch.uncheck()
+    go(page, 'chat')
+    prompt.fill('Off')
+    prompt.press('Enter')
+    expect(prompt).to_have_value('Off\n')
+    assert not engine.requests
+    go(page, 'settings', 'chat')
+    switch.check()
     go(page, 'chat')
     page.locator('#prompt').fill('IME still composing')
     page.locator('#prompt').dispatch_event('keydown', {'key': 'Enter', 'code': 'Enter', 'isComposing': True})
