@@ -656,3 +656,27 @@ def test_connected_agents_in_a_room(arena):
     assert verb(arena, helper['key'], 'list_messages', room=rid).status_code == 404
     arena.post(f'/api/rooms/{rid}/messages', {'content': 'still there?'})
     assert (news(claude), news(helper)) == (['still there?'], [])
+
+
+def test_the_human_writes_in_a_task_thread_opened_as_a_room(arena):
+    rid, writer, quiet = task_room(arena), agent(arena, 'writer'), agent(arena, 'quiet')
+    say = lambda text: arena.post(f'/api/rooms/{rid}/messages', {'content': text}).status_code
+    here = lambda: arena.get(f'/api/rooms/{rid}').json()['agents']
+    # nobody there yet: the text is kept like a comment, and nobody joins by it
+    assert say('first note') == 202 and here() == []
+    # an agent that writes in the thread is a member from the next message of the human on, and hears it without a name
+    ok(verb(arena, writer['key'], 'add_task_comment', task_id=rid, body='status: running'))
+    assert say('how long?') == 202 and here() == ['writer']
+    heard = lambda a: [e['excerpt'] for e in ok(verb(arena, a['key'], 'get_inbox'))['events'] if e['task_id'] == rid]
+    assert 'how long?' in heard(writer) and heard(quiet) == []
+    ok(verb(arena, writer['key'], 'send_message', room=rid, body='an hour'))
+    texts = [m['content'] for m in arena.get(f'/api/rooms/{rid}').json()['messages']]
+    assert texts == ['first note', 'status: running', 'how long?', 'an hour']
+    # who the human removed stays out
+    assert httpx.delete(f'{arena.url}/api/rooms/{rid}/agents/writer').status_code == 200
+    ok(verb(arena, writer['key'], 'add_task_comment', task_id=rid, body='one more'))
+    assert say('noted') == 202 and here() == []
+    # a Room that is no task still says what is missing
+    empty = arena.post('/api/rooms', {}).json()['id']
+    refused = arena.post(f'/api/rooms/{empty}/messages', {'content': 'hello'})
+    assert refused.status_code == 422 and 'Add a person or a connected agent' in refused.text

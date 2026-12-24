@@ -37,6 +37,25 @@ def only_agents(store, room, content):
     return not models or bool(names & here) and "all" not in names and not names & models
 
 
+def join_writers(server, room):
+    """The first message of the human in a thread without models: the agents that already write there become its members, so
+    the human does not have to add them. A list the human has changed stays as it is."""
+    loom, store = getattr(server, "loom", None), server.get_store()
+    if loom is None or room["participants"] or store.control_get(KEY, room["id"]) is not None:
+        return
+    writers = {m["author"] for m in room["messages"] if m.get("kind") == "agent"}
+    here = sorted(a["agent"] for a in loom.agents() if a["agent"] in writers and not a["revoked"] and loom.allowed(a, room["id"]))
+    if here:
+        store.control_put(KEY, room["id"], {"agents": here})
+
+
+def is_note(server, room, content):
+    """Text in the thread of a task that has no models: it is kept as a comment, whether or not an agent is there to read it."""
+    loom = getattr(server, "loom", None)
+    return bool(loom and not room["participants"] and isinstance(content, str) and content.strip()
+                and not content.lstrip().startswith("/") and loom.card(room["id"]))
+
+
 def install(server, loom, manager):
     router = APIRouter()
 

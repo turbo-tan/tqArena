@@ -244,13 +244,16 @@ class RoomManager:
             raise HTTPException(429, "Too many active rooms; retry when a discussion finishes")
         if len(room["messages"]) >= 2000 or sum(len(m["content"]) + len(m.get("reasoning") or "") for m in room["messages"]) >= 2000000:
             raise HTTPException(413, "Room history is full; start a new room")
-        if not synthesize and room_agents.only_agents(self.server.get_store(), room, content) and len(content) <= 100000:
+        if not synthesize:
+            room_agents.join_writers(self.server, room)
+        if not synthesize and (room_agents.only_agents(self.server.get_store(), room, content)
+                               or room_agents.is_note(self.server, room, content)) and len(content) <= 100000:
             msg = self.server.get_store().append_room_message(rid, "human", "human", content, mentions=sorted(room_agents.named(content)),
                                                               attachments=attachments)
             self.emit(rid, {"type": "message", "message": msg})  # the inbox of each agent; no model turn
             return
         if not any(not p["muted"] for p in room["participants"]):
-            raise HTTPException(422, "Add an unmuted participant first")
+            raise HTTPException(422, "Nobody is in this Room yet. Add a person or a connected agent first")
         if synthesize and room["settings"]["chair"] != "auto" and not any(p["slug"] == room["settings"]["chair"] and not p["muted"] for p in room["participants"]):
             raise HTTPException(422, "Choose an unmuted chair")
         profiles = {p["id"]: p for p in self.server.load_profiles()}
