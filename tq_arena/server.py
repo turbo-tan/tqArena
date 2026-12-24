@@ -2309,6 +2309,8 @@ def main():
     ap.add_argument("--no-login", action="store_true",
                     help="Trusted machine or LAN, one owner: unlock the vault at start from an unlock file and skip sign-in")
     ap.add_argument("--unlock-file", default=None, help="--no-login: username / password file (default ~/.config/tq-arena/unlock, chmod 600)")
+    ap.add_argument("--tls-cert", help="Serve https itself, without a proxy: certificate file (PEM)")
+    ap.add_argument("--tls-key", help="Private key file of --tls-cert (PEM)")
     args = ap.parse_args()
     if args.production or args.init_vault:
         os.umask(0o077)  # history, uploads and the vault are readable by this account only
@@ -2317,19 +2319,8 @@ def main():
     except VaultUnavailable as exc:
         ap.error(f"{exc} ({DATA})")
     if args.init_vault:
-        if protected:
-            ap.error(f"{DATA} already has a credential vault")
-        import getpass
-        username = input("Arena username: ").strip()
-        password = getpass.getpass("Arena password (at least 12 characters): ")
-        if password != getpass.getpass("Confirm password: "):
-            ap.error("Passwords do not match")
-        try:
-            vault.setup(username, password, DEFAULT_CONFIG)
-        except (ValueError, VaultUnavailable) as exc:
-            ap.error(str(exc))
-        print("Credential vault initialized. Sign in through the browser after starting Arena.")
-        return
+        from .startup import create_vault
+        return create_vault(vault, DEFAULT_CONFIG, DATA, ap.error)
     if args.host not in ("127.0.0.1", "::1", "localhost") and not protected and not TEST_MODE and not args.allow_unauthenticated and not args.production and os.environ.get("TQ_ARENA_REQUIRE_AUTH") != "1":
         ap.error("LAN development requires --allow-unauthenticated; production requires --init-vault and --production")
     if args.production:
@@ -2348,9 +2339,11 @@ def main():
     if problem:
         ap.error(problem)
     import uvicorn
+    from .startup import tls_options
 
     # Ops long-polls (/api/wait, up to 900 s) would hold a graceful shutdown open; drop them after 5 s like slots.py does
-    uvicorn.run(app, host=args.host, port=args.port, ws_max_size=1024*1024, timeout_graceful_shutdown=5 if ops else None)
+    uvicorn.run(app, host=args.host, port=args.port, ws_max_size=1024*1024, timeout_graceful_shutdown=5 if ops else None,
+                **tls_options(args.tls_cert, args.tls_key, ap.error))
 
 
 if __name__ == "__main__":

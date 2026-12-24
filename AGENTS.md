@@ -135,6 +135,7 @@ Remote engines (e.g. on a GPU box): prefer an SSH tunnel `ssh -N -L 8080:127.0.0
 | `tq_arena/loom.py`, `loom_runner.py`, `task_workspace.py`, `worker_slots.py` | Tasks and agents: agent keys, task cards, agent REST/MCP, built-in worker, container workspaces, fleet GPU slots (opt-in) |
 | `tq_arena/agent_tools.py` | Read-only agent tools offered in chats and Rooms |
 | `tq_arena/workspace.py`, `workspace_extras.py`, `memory_providers.py`, `moraine_import.py` | Knowledge, retrieval, memory, project decisions, Moraine import; scheduled prompts and isolated Python |
+| `tq_arena/startup.py` | Steps of the `tq-arena` command before the server runs: create the vault, https files |
 | `tq_arena/auth.py`, `vault.py`, `team.py`, `mfa.py`, `access.py`, `local_owner.py` | Login, CSRF, vault, accounts, MFA, fail-closed access policy, `--no-login` |
 | `tq_arena/provider.py`, `connectors.py`, `provider_bridge.py`, `codex_provider.py`, `claude_provider.py` | Arena as a provider for coding clients; client sessions; CLI-login providers |
 | `tq_arena/setup_assistant.py`, `prompts.py`, `link_fetch.py` | Setup assistant, shared system prompt, bounded link fetches |

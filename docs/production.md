@@ -74,6 +74,14 @@ uv run --no-sync tq-arena --production --host 127.0.0.1 --port 7860
 Repeat the second line after each upgrade. The `Start-Arena` launchers and the
 Docker image restore the newer numpy, so do not use them on such a machine.
 
+## HTTPS without a proxy
+
+On a home network with your own certificate, Arena can serve https itself:
+
+```sh
+tq-arena --production --host 192.0.2.10 --port 7860 --tls-cert arena.pem --tls-key arena.key
+```
+
 ## HTTPS reverse proxy
 
 Keep Arena on loopback and let the proxy listen on the network. The proxy must
