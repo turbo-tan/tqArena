@@ -360,7 +360,7 @@ class Loom:
             raise LoomError("Arguments must be an object")
         handler = VERBS.get(verb)
         if not handler:
-            raise LoomError("Unknown verb", 404)
+            raise LoomError(f"Unknown verb {verb[:40]!r}. Verbs: " + ", ".join(VERBS), 404)
         ws = args.get("workspace_id", WORKSPACE)
         if not isinstance(ws, str):
             raise LoomError("workspace_id must be text")
@@ -477,7 +477,7 @@ def assign(card, owner):
 def v_get_task(loom, agent, a):
     c = loom.task_for(agent, a.get("task_id"))
     bookings = loom.store().ops_bookings(c["id"]) if getattr(loom.s, "ops", None) else []
-    return c | quiet(c) | ({"bookings": bookings} if bookings else {})
+    return c | quiet(c) | {"comments": len(loom.store().room(c["id"])["messages"])} | ({"bookings": bookings} if bookings else {})
 
 
 def v_create_task(loom, agent, a):
@@ -720,7 +720,7 @@ TOOLS = [
     ("get_inbox", "Events for this agent: @mentions and changes on tasks it owns.", {**WS, "since_id": I, "limit": I, "include_read": B}, []),
     ("mark_inbox_read", "Mark inbox events read up to an id (all when omitted).", {**WS, "up_to_event_id": I}, []),
     ("list_tasks", "Tasks this agent may see, highest priority first.", {**WS, "status": {}, "project": S}, []),
-    ("get_task", "One task card with its history.", {**WS, "task_id": S}, ["task_id"]),
+    ("get_task", "One task card with its history and the number of comments (read them with list_task_comments).", {**WS, "task_id": S}, ["task_id"]),
     ("create_task", "Create a task (a new Room with a task card); owner assigns and claims it for that agent.", {**WS, "title": S, "goal": S, "idempotency_key": S, "owner": S, "project": S, "description": S, "labels": {"type": "array", "items": S}}, ["title", "goal", "idempotency_key"]),
     ("claim_task", "Claim an unassigned or quiet task; the claim stays while this agent keeps working.", {**WS, "task_id": S, "lease_seconds": I}, ["task_id"]),
     ("release_task_claim", "Give a claimed task back.", {**WS, "task_id": S}, ["task_id"]),
@@ -1060,6 +1060,16 @@ def install(server, rooms):
             return await loom.call(agent, verb, args)
         except LoomError as exc:
             return fail(exc)
+
+    @router.get("/agent/v1")
+    async def verbs(req: Request):
+        """What an agent without MCP can call: every verb with its arguments."""
+        try:
+            loom.principal(req)
+        except LoomError as exc:
+            return fail(exc)
+        return {"call": "POST /agent/v1/<verb> with a JSON object",
+                "verbs": [{"verb": n, "does": d, "arguments": [k for k in p if k != "workspace_id"], "required": r} for n, d, p, r in TOOLS]}
 
     @router.get("/agent/v1/wait")
     async def wait(req: Request, since_id: int = 0, timeout: int = 25):

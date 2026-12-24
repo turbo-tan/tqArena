@@ -51,6 +51,24 @@ def test_agent_keys_scopes_and_revocation(arena):
     assert verb(arena, agent(arena, 'worker1')['key'], 'nope').status_code == 404
 
 
+def test_an_agent_without_mcp_can_find_its_verbs(arena):
+    key = agent(arena, 'worker1')['key']
+    assert httpx.get(f'{arena.url}/agent/v1').status_code == 401
+    listed = ok(httpx.get(f'{arena.url}/agent/v1', headers={'Authorization': 'Bearer ' + key}))['verbs']
+    inbox = next(v for v in listed if v['verb'] == 'mark_inbox_read')
+    assert inbox['arguments'] == ['up_to_event_id'] and inbox['required'] == [] and inbox['does']
+    # A wrong guess says what would have worked.
+    wrong = verb(arena, key, 'list_comments')
+    assert wrong.status_code == 404 and 'list_task_comments' in wrong.json()['error']['message']
+
+
+def test_a_card_says_how_many_comments_it_has(arena):
+    rid, key = task_room(arena), agent(arena, 'worker1')['key']
+    before = ok(verb(arena, key, 'get_task', task_id=rid))['comments']
+    ok(verb(arena, key, 'add_task_comment', task_id=rid, body='hi'))
+    assert ok(verb(arena, key, 'get_task', task_id=rid))['comments'] == before + 1
+
+
 def test_room_limits_and_identity(arena):
     r1, r2 = task_room(arena), task_room(arena)
     a = agent(arena, 'scoped', [r1])
