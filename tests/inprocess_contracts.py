@@ -17,7 +17,7 @@ async def stream_once(client, eng, body, t0, state):
 server._stream_once = stream_once
 async def main():
     checks=[]
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app),base_url='http://asgi') as client:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app),base_url='http://localhost') as client:
         cfg={'engines':[{'id':'generic','name':'Generic','base_url':'http://example.invalid/v1','model':'generic'}],'web_search':{},'mcp_servers':[]}
         r=await client.put('/api/config',json=cfg); assert r.status_code==200,r.text
         body={'engine_id':'generic','session_id':'s','pane_id':'p','messages':[{'role':'user','content':'hello'}],'params':{'thinking':False}}

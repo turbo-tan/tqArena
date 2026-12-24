@@ -125,7 +125,7 @@ def test_mobile_composer_collapses_after_send(page, width):
     page.locator('#send').click()
     finished(page)
     expect(page.locator('#prompt')).to_have_value('')
-    assert page.locator('#mainComposer').bounding_box()['height'] == empty
+    assert page.locator('#mainComposer').bounding_box()['height'] <= empty  # one line once the chat has begun
 
 
 @pytest.mark.critical
