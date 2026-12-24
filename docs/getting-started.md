@@ -42,12 +42,23 @@ No server yet? **How do I start one?** shows the command. When the server is rea
 
 ### Online services
 
-OpenAI, Claude, OpenRouter, DeepSeek and Groq need an API key, and they can cost money. The address is filled in for you.
+OpenAI, Claude, Gemini, OpenRouter, DeepSeek and Groq need an API key, and they can cost money. The address is filled in for you.
 Before the first key, tqArena asks you to make a login, because keys are stored encrypted. The length of an answer starts at
 4096 tokens; a saved model profile can change it.
 
 **ChatGPT / Codex** uses the Codex program that is signed in on the computer with tqArena (`codex login`). It needs no key.
 It starts a fresh chat, cannot use the tools of tqArena, and reports token counts but no writing speed.
+
+**Claude (app on this computer)** uses the Claude Code program that you installed and signed in to yourself (`claude auth login`,
+it opens your browser). It is off until you connect it.
+
+- It uses your own Claude plan and its limits. tqArena never sees, stores or passes on the login, and never uses an API key here.
+- Only the owner of this tqArena can use it. Other accounts and programs that use tqArena as a provider are refused.
+- Text only, without the tools of tqArena.
+- [Anthropic's rules](https://code.claude.com/docs/en/legal-and-compliance) decide whether you may use your plan this way.
+  They do not describe this exact case. The way they name for programs like this one is an API key: **Claude API (Anthropic)**.
+
+For Google models use **Gemini API** with a key from Google AI Studio. An Antigravity login does not work in tqArena.
 
 ## Next steps
 

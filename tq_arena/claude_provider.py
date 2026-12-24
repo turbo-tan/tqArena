@@ -1,21 +1,83 @@
-"""Fresh text-only Claude CLI conversations using its managed login."""
+"""Fresh text-only Claude CLI conversations using its managed login.
+
+Rules of the connection: the Claude Code program is started as it was installed, the person signs in there and not in
+tqArena, tqArena never reads or stores that login, and only the owner of this tqArena uses it (ClaudeAdapter.check)."""
 import asyncio
 import json
 import os
 import tempfile
+
+from .team import CURRENT
 
 
 def chunk(delta):
     return {"choices": [{"delta": delta}]}
 
 
-async def claude_stream(body, executable="claude"):
+def text_messages(messages):
+    """The conversation as text. A picture would arrive as a wall of letters, so it is refused."""
+    out = []
+    for m in messages:
+        content = m.get('content') or ''
+        if isinstance(content, list):
+            if any(p.get('type') != 'text' for p in content):
+                raise ValueError('The Claude program connection takes text only; remove the picture')
+            content = '\n'.join(p.get('text', '') for p in content)
+        out.append({'role': m['role'], 'content': content})
+    return out
+
+
+def own_login():
+    """The environment without API keys: a key would be used before the login and billed per token."""
+    return {k: v for k, v in os.environ.items() if k not in ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN')}
+
+
+class ClaudeAdapter:
+    MODELS = ('sonnet', 'opus', 'haiku', 'fable')  # names the program itself resolves to its newest version
+
+    @staticmethod
+    def executable():
+        return os.environ.get('TQ_ARENA_CLAUDE_BIN', 'claude')
+
+    @staticmethod
+    def check():
+        actor = CURRENT.get()
+        if actor and actor.role != 'owner':
+            raise ValueError('Claude runs on the personal plan of the owner, so only the owner can use this connection')
+
+    async def models(self):
+        try:
+            process = await asyncio.create_subprocess_exec(
+                self.executable(), 'auth', 'status', env=own_login(), stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        except OSError as exc:
+            raise ValueError('Claude Code is not installed on the computer with tqArena') from exc
+        try:
+            out, _ = await asyncio.wait_for(process.communicate(), 15)
+        except asyncio.TimeoutError as exc:
+            process.kill()
+            await process.wait()
+            raise ValueError('Claude Code did not answer; try again') from exc
+        try:
+            signed_in = json.loads(out).get('loggedIn') is True
+        except (ValueError, AttributeError):
+            signed_in = False
+        if not signed_in:
+            raise ValueError('Run claude auth login on the computer with tqArena first; it opens your browser to sign in')
+        return {'data': [{'id': m, 'capabilities': {'vision': False, 'tools': False}} for m in self.MODELS]}
+
+    def stream(self, body):
+        self.check()
+        return claude_stream({**body, 'messages': text_messages(body['messages'])}, self.executable(), own_login())
+
+
+async def claude_stream(body, executable="claude", env=None):
     if any(k in body for k in ('temperature', 'top_p', 'top_k', 'seed', 'chat_template_kwargs', 'thinking_budget')):
         raise ValueError('Claude CLI does not support these sampling/thinking overrides')
     if body.get('tools'):
         raise ValueError('This Claude chat connection does not expose tools')
     prompt = 'Answer the latest user message in this conversation JSON:\n' + json.dumps(body['messages'])
-    env = dict(os.environ)
+    env = dict(os.environ if env is None else env)
     env.pop('CLAUDECODE', None)
     env['CLAUDE_CODE_SKIP_PROMPT_HISTORY'] = '1'
     env['CLAUDE_CODE_MAX_OUTPUT_TOKENS'] = str(body.get('max_tokens', 2048))

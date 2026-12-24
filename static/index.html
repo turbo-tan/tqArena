@@ -1796,8 +1796,10 @@ const ENGINE_PROVIDERS = {
   "llama.cpp": {name: "llama.cpp", port: "8080"},
   vllm: {name: "vLLM", port: "8000"},
   "openai-api": {hosted: true, name: "OpenAI API", url: "https://api.openai.com/v1", key: true, choose: true, hint: "Use a key from the OpenAI platform. It is billed separately from ChatGPT."},
-  codex: {hosted: true, name: "ChatGPT / Codex", url: "codex", choose: true, hint: "Uses the Codex program that is signed in on this computer. Run codex login first. No key is needed."},
+  codex: {hosted: true, name: "ChatGPT / Codex", url: "codex", choose: true, program: true, hint: "Uses the Codex program that is signed in on this computer. Run codex login first. No key is needed."},
   anthropic: {hosted: true, name: "Claude API (Anthropic)", url: "https://api.anthropic.com/v1", key: true, choose: true, hint: "Use a key from the Claude Console."},
+  claude: {hosted: true, name: "Claude (app on this computer)", url: "claude", choose: true, program: true, hint: "Uses the Claude Code program that you signed in to on this computer, with your own Claude plan and its limits. tqArena never sees your login. Sign in once with: claude auth login. Whether Anthropic allows your use is between you and Anthropic."},
+  gemini: {hosted: true, name: "Gemini API (Google)", url: "https://generativelanguage.googleapis.com/v1beta/openai", key: true, choose: true, hint: "Use a key from Google AI Studio. An Antigravity login does not work here."},
   openrouter: {hosted: true, name: "OpenRouter", url: "https://openrouter.ai/api/v1", key: true, choose: true},
   deepseek: {hosted: true, name: "DeepSeek", url: "https://api.deepseek.com", key: true, choose: true},
   groq: {hosted: true, name: "Groq", url: "https://api.groq.com/openai/v1", key: true, choose: true},
@@ -1927,7 +1929,7 @@ function connectCard({onClose, done = useConnection, word = "Start chatting"} = 
     const preset = () => {
       hint.textContent = provider().hint || "";
       hint.hidden = !hint.textContent;
-      keyField.hidden = kind.value === "codex";
+      keyField.hidden = !!provider().program;
       if (isKey) { url.value = provider().url; urlField.hidden = keyField.hidden; }
       name.placeholder = provider().name;
       // In Docker the server names another host than 127.0.0.1 for programs on this computer.
@@ -1952,12 +1954,12 @@ function connectCard({onClose, done = useConnection, word = "Start chatting"} = 
 
     async function connect() {
       if (!checked) {
-        const base_url = kind.value === "codex" ? "codex" : engineAddress(url.value, kind.value !== "deepseek");
+        const base_url = provider().program ? kind.value : engineAddress(url.value, kind.value !== "deepseek");
         if (provider().key && !key.value) { key.focus(); throw new Error("Enter the API key first."); }
         // Keys are stored only behind a password. The form keeps what was typed.
         if (key.value && !await window.arenaEnsureCredentials()) throw new Error("Set a password to keep keys safe. Your details are still here.");
         const engine = {id: "engine-" + newId().slice(0, 8), name: name.value.trim() || freeName(provider().name, base_url), kind: kind.value, base_url, model: "", api_key: key.value};
-        if (kind.value === "codex") engine.metrics_mode = "usage_only";
+        if (provider().program) engine.metrics_mode = "usage_only";
         const result = await post("/api/engines/test", {engine}).catch(e => { throw new Error(connectProblem(e.message, base_url)); });
         const models = (result.data || result.models || []).map(m => typeof m === "string" ? m : m.id);
         if (!models.length) throw new Error("The server answers but has no model. Load a model there, then try again.");
@@ -2000,7 +2002,7 @@ function freeName(name, address) {
   }
 }
 function connectProblem(raw, address) {
-  if (address === "codex") return raw;
+  if (address === "codex" || address === "claude") return raw;
   if (/\b40[13]\b/.test(raw)) return "The server refused the API key. Check the key and try again.";
   if (/\b404\b/.test(raw)) return `${address} answers, but not as a model server. Check the address.`;
   if (/\b[45]\d\d\b/.test(raw)) return `${address} answered with an error: ${raw}`;
@@ -3178,7 +3180,7 @@ function renderEngines() {
     const role = window.arenaEngineRoles?.[e.id] === "embedding" ? "Search in documents" : connectionKind(e.kind);
     const card = ui.el("section", {class: "card connection", "data-engine": e.id, "aria-label": e.name},
       ui.el("div", {class: "card-head"}, ui.el("h3", {}, e.name), ui.el("span", {class: "status", "data-state": state}, word)),
-      ui.el("p", {class: "help"}, [role, e.base_url === "codex" ? "" : e.base_url, e.model && "Model: " + e.model].filter(Boolean).join(" / ")),
+      ui.el("p", {class: "help"}, [role, ["codex", "claude"].includes(e.base_url) ? "" : e.base_url, e.model && "Model: " + e.model].filter(Boolean).join(" / ")),
       ENGINE_PROVIDERS[e.kind]?.hosted && ui.el("p", {class: "help"}, "Messages go to this company and can cost money."), result,
       ui.el("div", {class: "row"}, role !== "Search in documents" && ui.el("button", {icon: "chat", onclick: () => action(() => useConnection(e.id, e.model || ""))}, "New chat"),
         test, ui.el("button", {icon: "edit", onclick: () => editConnection(e)}, "Edit"),
@@ -3226,8 +3228,8 @@ function editConnection(engine) {
       const next = {...engine, name: name.value.trim(), kind: kind.value, model: model.value.trim(), id: id.value.trim()};
       if (!next.name) { name.focus(); throw new Error("Enter a name first."); }
       if (!next.id) { id.focus(); throw new Error("Enter an ID first."); }
-      if (kind.value !== "codex" && !["mock", "codex"].includes(url.value.trim())) next.base_url = engineAddress(url.value, kind.value !== "deepseek" && url.value.trim() !== engine.base_url);
-      else next.base_url = kind.value === "codex" ? "codex" : url.value.trim();
+      if (!ENGINE_PROVIDERS[kind.value]?.program && !["mock", "codex", "claude"].includes(url.value.trim())) next.base_url = engineAddress(url.value, kind.value !== "deepseek" && url.value.trim() !== engine.base_url);
+      else next.base_url = ENGINE_PROVIDERS[kind.value]?.program ? kind.value : url.value.trim();
       delete next.api_key_configured;
       if (key.value) {
         if (!await window.arenaEnsureCredentials()) throw new Error("Set a password to keep keys safe. Your changes are still here.");

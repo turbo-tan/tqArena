@@ -21,6 +21,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 from . import mock, run_evidence
+from .claude_provider import ClaudeAdapter
 from .codex_provider import CodexAdapter
 from .store import DuckDBStore, validate_params
 from . import agent_tools, chat_settings, image_gen
@@ -166,6 +167,9 @@ def _validate_engine(eng):
     if eng.get("kind") == "codex":
         if url != "codex" or eng.get("api_key") or eng.get("api_key_ref"):
             raise ValueError("Codex uses the local signed-in account, without a server URL or API key")
+    elif eng.get("kind") == "claude":
+        if url != "claude" or eng.get("api_key") or eng.get("api_key_ref"):
+            raise ValueError("Claude uses the program that is signed in on this computer, without a server URL or API key")
     elif url == "mock":
         if not TEST_MODE:
             raise ValueError("Mock engines require explicit test mode")
@@ -447,6 +451,8 @@ async def _models(eng):
             return await asyncio.wait_for(CodexAdapter().models(None, {}), 15)
         except (RuntimeError, asyncio.TimeoutError) as exc:
             raise ValueError("Cannot discover Codex models; check the local installation and login") from exc
+    if eng.get("kind") == "claude":
+        return await ClaudeAdapter().models()
     if eng["base_url"] == "mock":
         return {"data": [{"id": eng["model"]}]}
     async with httpx.AsyncClient(timeout=5) as c:
@@ -1191,6 +1197,11 @@ async def _engine_chunks(client, eng, body, request_headers=None):
             async for chunk in stream:
                 yield chunk
         return
+    if eng.get("kind") == "claude":
+        async with aclosing(ClaudeAdapter().stream(body)) as stream:
+            async for chunk in stream:
+                yield chunk
+        return
     url = (f"http://127.0.0.1:{getattr(app.state, 'port', 7860)}/mock/v1"
            if eng["base_url"] == "mock" else eng["base_url"].rstrip("/"))
     if eng.get("kind") == "openai-api" and "max_tokens" in body:
@@ -1221,7 +1232,7 @@ async def _engine_chunks(client, eng, body, request_headers=None):
 
 
 async def _stream_once(client, eng, body, t0, state, request_headers=None):
-    state["usage_only"] = eng.get("metrics_mode") == "usage_only" or eng.get("kind") == "codex"
+    state["usage_only"] = eng.get("metrics_mode") == "usage_only" or eng.get("kind") in ("codex", "claude")
     calls, splitter = {}, ThinkSplitter()
     telemetry = bool((eng.get("capabilities") or {}).get("token_telemetry"))
     async with aclosing(_engine_chunks(client, eng, body, request_headers)) as chunks:

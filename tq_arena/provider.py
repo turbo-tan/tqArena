@@ -392,6 +392,8 @@ class ProviderManager:
     async def infer(
         self, profile, engine, messages, controls, trace, phase, streaming=False
     ):
+        if engine.get("kind") == "claude":
+            raise ProviderError("The Claude program connection is personal and is not passed on to other programs", 422, "unsupported_connection")
         body = {
             "model": profile["model"] or engine.get("model", "default"),
             "messages": messages,

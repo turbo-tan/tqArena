@@ -36,7 +36,7 @@ MAX_DIMS = 8192
 TOP_K = 50
 EXTENSIONS = {".txt": "text", ".md": "markdown", ".markdown": "markdown", ".html": "html", ".htm": "html",
               ".pdf": "pdf", ".docx": "docx"}
-CLOUD_KINDS = frozenset({"anthropic", "openai-api", "codex"})
+CLOUD_KINDS = frozenset({"anthropic", "openai-api", "codex", "claude", "gemini"})
 LOCAL_NETWORKS = tuple(ipaddress.ip_network(n) for n in
                        ("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128"))
 LOCAL_SUFFIXES = (".localhost", ".local", ".test")
