@@ -106,8 +106,6 @@ body.easy:not(.comparing) .pane-head,body.easy .pane :is(.cfg,.clr),body:not(.co
 body.comparing .pane-head{border-bottom:1px solid var(--line)}
 body:not(.comparing) .pane-head{width:100%;max-width:792px;margin:0 auto}
 .pane-head select{flex:1 1 0;min-width:0}
-.dot{flex:none;width:8px;height:8px;margin-inline:4px;border-radius:50%;background:var(--control)}
-.dot.run{background:var(--warn);animation:ui-pulse 1.2s infinite}.dot.ok{background:var(--good)}.dot.err{background:var(--bad)}
 .eng-down{flex:none;margin:var(--space-2) auto;width:calc(100% - 2*var(--space-3));max-width:760px}
 .metrics{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px;padding:0 var(--space-2) var(--space-2)}
 body.easy .metrics,body.easy .dchart{display:none}

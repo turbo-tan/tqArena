@@ -3,7 +3,7 @@
 tqArena is the browser companion to tqLLM: one local web app to compare engines, run discussions between models and
 agents, work with documents and knowledge, and hand tasks to agents. It connects to engines that are already running
 (tqLLM `tqserve`, llama.cpp, vLLM, cloud APIs); it never starts a model. The Python package is `tq_arena`, the command
-is `tq-arena`.
+is `tqarena`.
 
 Status words in this file: **built** = on `main` with tests; **opt-in** = built, off until configured; **planned** =
 designed or in progress on a branch, not on `main`.
@@ -96,7 +96,7 @@ Rooms, settings, documents, workspace; vanilla JS, vendored marked / DOMPurify /
 ## Run, test, deploy
 
 ```sh
-uv sync && uv run tq-arena --port 7860                       # development, http://127.0.0.1:7860
+uv sync && uv run tqarena --port 7860                       # development, http://127.0.0.1:7860
 uv sync --locked --group test
 uv run --no-sync python -m pytest -m 'not e2e and not live' -q          # backend
 uv run --no-sync python -m pytest -m 'e2e and not live' -q              # Chromium, full browser suite

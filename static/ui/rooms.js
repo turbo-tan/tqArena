@@ -472,7 +472,7 @@
   el('roomPrompt').addEventListener('input',()=>{suggestIndex=0;renderSuggest();});
   el('roomPrompt').addEventListener('click',renderSuggest);
   el('roomPrompt').addEventListener('blur',()=>setTimeout(()=>{el('roomSuggest').hidden=true;},150));
-  el('roomPrompt').onkeydown=e=>{if(e.isComposing||e.keyCode===229)return;if(suggestKey(e))return;if(e.key==='Enter'&&(e.ctrlKey||e.metaKey||((enterToSend??(document.body.classList.contains('easy')||matchMedia('(max-width: 800px)').matches))&&!e.shiftKey))){e.preventDefault();el('roomSend').click();}if(e.key==='Escape')el('roomStop').click();};
+  el('roomPrompt').onkeydown=e=>{if(e.isComposing||e.keyCode===229)return;if(suggestKey(e))return;if(ui.sends(e,enterToSend)){e.preventDefault();el('roomSend').click();}if(e.key==='Escape')el('roomStop').click();};
   window.currentArenaRoom=()=>current;
   window.showArenaRoom=room=>{if(room?.id===roomId)render(room);};
   window.refreshArenaRoom=refresh;

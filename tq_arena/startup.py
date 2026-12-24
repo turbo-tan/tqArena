@@ -1,5 +1,8 @@
-"""Start-up steps of the `tq-arena` command that need no running server. `fail` ends the command with a message."""
+"""Start-up steps of the `tqarena` command that need no running server. `fail` ends the command with a message."""
 import getpass
+import json
+import socket
+from urllib.parse import urlsplit
 from pathlib import Path
 
 from .vault import VaultUnavailable
@@ -30,3 +33,20 @@ def tls_options(cert, key, fail):
         if not Path(name).expanduser().is_file():
             fail(f"No such file: {name}")
     return {"ssl_certfile": str(Path(cert).expanduser()), "ssl_keyfile": str(Path(key).expanduser())}
+
+
+def remember(data, host, port, tls=False):
+    """Writes the address of this server into its data folder, so that `tqarena` in a terminal finds it on any port."""
+    host = {"0.0.0.0": "127.0.0.1", "::": "[::1]", "::1": "[::1]"}.get(host, host)
+    (Path(data) / "address.json").write_text(json.dumps({"url": f"http{'s' if tls else ''}://{host}:{port}"}))
+
+
+def running(data):
+    """The address of the server that uses this data folder, or None when none answers."""
+    try:
+        url = json.loads((Path(data) / "address.json").read_text())["url"]
+        parts = urlsplit(url)
+        socket.create_connection((parts.hostname, parts.port), timeout=1).close()
+        return url
+    except (OSError, ValueError, KeyError, TypeError):
+        return None

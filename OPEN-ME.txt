@@ -6,7 +6,7 @@ tqArena product preview
    run sh Start-Arena.command (Linux). If a desktop blocks the script,
    open a terminal in this folder and run
 
-   uv run --locked tq-arena setup --guided --port 7862
+   uv run --locked tqarena setup --guided --port 7862
 
 3. Select a running local model and Start chatting. If you have no model
    yet, open Notebooks in the sidebar.

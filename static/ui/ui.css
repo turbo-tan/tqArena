@@ -296,3 +296,6 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .md pre{position:relative;max-width:100%;margin:.8em 0;padding:14px;border-radius:var(--radius);overflow:auto;background:var(--code);color:var(--on-code);font-size:var(--size-small);line-height:1.5}
 .md img{max-width:100%;height:auto;border-radius:var(--radius)}
 .md table{display:block;max-width:100%;overflow-x:auto}.md :is(td,th){border:1px solid var(--line);padding:6px 10px;font-size:var(--size-control)}
+/* A small state dot, always beside a word: .run blinks while something works */
+.dot{flex:none;width:8px;height:8px;margin-inline:4px;border-radius:50%;background:var(--control)}
+.dot.run{background:var(--warn);animation:ui-pulse 1.2s infinite}.dot.ok{background:var(--good)}.dot.err{background:var(--bad)}

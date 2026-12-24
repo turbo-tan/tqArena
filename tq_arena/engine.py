@@ -199,7 +199,7 @@ class LocalEngine:
         self.found = self.offer = self.task = self.proc = None
         self.port = self.model = self.message = None
         self.turn = asyncio.Lock()
-        self.owns = False  # another command on the same data folder (tq-arena setup) must not end the engine when it exits
+        self.owns = False  # another command on the same data folder (tqarena setup) must not end the engine when it exits
 
     @property
     def record_file(self):

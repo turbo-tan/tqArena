@@ -18,13 +18,15 @@ import re
 import secrets
 import time
 import uuid
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from .provider import digest
 from . import memory_providers
 from .node_bookings import booking_activity
+from .presence import Presence, install as install_presence
 from .team import CURRENT
 from .workspace import project_slug
 from . import worker_slots
@@ -152,6 +154,7 @@ class Loom:
         self.s = server
         self.rooms = rooms
         self.waiters = {}
+        self.presence = Presence(self.store)
         self.lock = asyncio.Lock()
         from .loom_runner import ModelAgents
         self.models = ModelAgents(server, self)
@@ -182,7 +185,7 @@ class Loom:
                   "scopes": [SCOPE], "digest": digest(token), "created": time.time(), "revoked": False, "last_seen": None,
                   **({"profile_id": profile_id} if runtime == "model" else {})}
         self.store().control_put("api_keys", record["digest"], record)
-        return public(record) | {"key": token, "connect": connect_lines(token)}
+        return public(record) | {"key": token, "connect": connect_lines(token, name)}
 
     def reconnect(self, kid):
         """A lost key is replaced, never shown again: the old key stops working, the name and scope carry over."""
@@ -352,6 +355,7 @@ class Loom:
         cursor = (self.store().control_get("loom_cursor", agent["agent"]) or {}).get("read", 0)
         after = since_id if isinstance(since_id, int) else (0 if include_read else cursor)
         rows = self.store().control_events(owner, after, max(1, min(int(limit or 50), 200)))
+        self.presence.handed_out(agent["agent"], rows)
         return {"events": [{"id": r["seq"], **{k: v for k, v in r.items() if k != "seq"}} for r in rows], "read_up_to": cursor}
 
     # verbs ----------------------------------------------------------------------------------------------------------
@@ -384,12 +388,15 @@ RUNTIMES = {  # label, CLI on PATH, one-click connect on the Arena host
 }
 
 
-def connect_lines(token):
-    """Copy-paste lines with the key inside, so the owner never handles a raw key. ARENA_URL is filled in by the page."""
+def connect_lines(token, name):
+    """Copy-paste lines with the key inside, so the owner never handles a raw key. ARENA_URL is filled in by the page.
+    For the apps with hooks the line also sets up the listener, so that messages reach a running session."""
+    def hears(app):
+        return f" && curl -fsS ARENA_URL/agent/listen.py -o /tmp/tqarena-listen.py && LOOM_KEY={token} python3 /tmp/tqarena-listen.py --url ARENA_URL --setup {app} --name {name}"
     return {
-        "claude_code": f'claude mcp add --transport http --scope user loom ARENA_URL/agent/mcp --header "Authorization: Bearer {token}"',
-        "codex": f"echo 'export LOOM_KEY={token}' >> ~/.bashrc && export LOOM_KEY={token} && codex mcp add loom --url ARENA_URL/agent/mcp --bearer-token-env-var LOOM_KEY",
-        "antigravity": f'agy mcp add --header "Authorization: Bearer {token}" loom ARENA_URL/agent/mcp',
+        "claude_code": f'claude mcp add --transport http --scope user loom ARENA_URL/agent/mcp --header "Authorization: Bearer {token}"' + hears("claude_code"),
+        "codex": f"echo 'export LOOM_KEY={token}' >> ~/.bashrc && export LOOM_KEY={token} && codex mcp add loom --url ARENA_URL/agent/mcp --bearer-token-env-var LOOM_KEY" + hears("codex"),
+        "antigravity": f'agy mcp add --header "Authorization: Bearer {token}" loom ARENA_URL/agent/mcp' + hears("antigravity"),
         "opencode": f'opencode mcp add loom --url ARENA_URL/agent/mcp --header "Authorization=Bearer {token}"',
         "hermes": f"hermes mcp add loom --url ARENA_URL/agent/mcp --auth header   # when asked for the header: Authorization: Bearer {token}",
         "kiro": f"# Kiro has no MCP header option yet: give it this REST call as a tool\ncurl -H 'Authorization: Bearer {token}' -H 'content-type: application/json' -d '{{}}' ARENA_URL/agent/v1/get_inbox",
@@ -416,6 +423,8 @@ def connect_local(runtime, url, token, name):
                         "--header", "Authorization: Bearer " + token], capture_output=True, text=True, timeout=30)
     if r.returncode != 0:
         raise LoomError("claude mcp add failed: " + (r.stderr or r.stdout).replace(token, "***")[:300], 502)
+    from .listen import setup
+    setup(runtime, url, token, name)
     return server
 
 
@@ -1072,6 +1081,11 @@ def install(server, rooms):
         return {"call": "POST /agent/v1/<verb> with a JSON object",
                 "verbs": [{"verb": n, "does": d, "arguments": [k for k in p if k != "workspace_id"], "required": r} for n, d, p, r in TOOLS]}
 
+    @router.get("/agent/listen.py")
+    async def listener():
+        """The listener, one file without other packages, for a computer without tqArena. It holds no secret."""
+        return FileResponse(Path(__file__).with_name("listen.py"), media_type="text/x-python")
+
     @router.get("/agent/v1/wait")
     async def wait(req: Request, since_id: int = 0, timeout: int = 25):
         """Long poll: returns when the inbox has events after since_id, or after timeout seconds (zero model tokens
@@ -1081,17 +1095,18 @@ def install(server, rooms):
         except LoomError as exc:
             return fail(exc)
         timeout = max(1, min(timeout, 60))
-        rows = loom.inbox(agent, since_id, 50)["events"]
-        if not rows:
-            fut = asyncio.get_running_loop().create_future()
-            loom.waiters.setdefault(agent["agent"], []).append(fut)
-            try:
-                await asyncio.wait_for(fut, timeout)
-            except asyncio.TimeoutError:
-                pass
-            finally:
-                loom.waiters[agent["agent"]].remove(fut)
+        with loom.presence.waiting(agent["agent"]):
             rows = loom.inbox(agent, since_id, 50)["events"]
+            if not rows:
+                fut = asyncio.get_running_loop().create_future()
+                loom.waiters.setdefault(agent["agent"], []).append(fut)
+                try:
+                    await asyncio.wait_for(fut, timeout)
+                except asyncio.TimeoutError:
+                    pass
+                finally:
+                    loom.waiters[agent["agent"]].remove(fut)
+                rows = loom.inbox(agent, since_id, 50)["events"]
         return {"events": rows}
 
     @router.get("/agent/mcp")
@@ -1144,4 +1159,5 @@ def install(server, rooms):
         return {"jsonrpc": "2.0", "id": mid, "result": result}
 
     server.app.include_router(router)
+    install_presence(server, loom)
     return loom

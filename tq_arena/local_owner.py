@@ -1,4 +1,4 @@
-"""Sign-in free mode for a single owner on a trusted machine or LAN (tq-arena --no-login).
+"""Sign-in free mode for a single owner on a trusted machine or LAN (tqarena --no-login).
 
 The credential vault stays encrypted on disk. At start-up the owner's username and password are read from a private file
 (chmod 600, outside the repository) and the vault is unlocked once; every request that brings no valid session of its own

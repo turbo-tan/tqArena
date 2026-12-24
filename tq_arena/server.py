@@ -299,7 +299,7 @@ def save_config(cfg):
 @asynccontextmanager
 async def lifespan(_):
     if os.environ.get("TQ_ARENA_REQUIRE_AUTH") == "1" and not vault.configured:
-        raise RuntimeError("Production mode requires a credential vault. Run tq-arena --init-vault first.")
+        raise RuntimeError("Production mode requires a credential vault. Run tqarena --init-vault first.")
     get_store()
     provider_manager.recover()
     connectors_manager.recover()
@@ -385,7 +385,7 @@ async def three_asset(path: str):
 
 
 # Shared look and behaviour of all pages (docs/design.md, section 3). A fixed list like VENDOR_TYPES, no build step.
-UI_TYPES = {"theme.css": "text/css", "ui.css": "text/css", "chat.css": "text/css", "rooms.css": "text/css", "places.css": "text/css",
+UI_TYPES = {"presence.js": "application/javascript", "theme.css": "text/css", "ui.css": "text/css", "chat.css": "text/css", "rooms.css": "text/css", "places.css": "text/css",
             "theme.js": "application/javascript", "ui.js": "application/javascript", "shell.js": "application/javascript",
             "settings.js": "application/javascript", "scene.js": "application/javascript",
             "preview.js": "application/javascript", "pictures.js": "application/javascript", "searches.js": "application/javascript",
@@ -2282,7 +2282,7 @@ def startup_problem():
     if flags and "lm" in flags and "sse4_2" not in flags and subprocess.run(
             [_sys.executable, "-c", "import numpy"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode < 0:
         return ("This processor has no SSE4.2 and the installed numpy needs it. Install a version that does not: "
-                "uv pip install 'numpy==2.3.5', then start with uv run --no-sync tq-arena (docs/production.md, Older processors)")
+                "uv pip install 'numpy==2.3.5', then start with uv run --no-sync tqarena (docs/production.md, Older processors)")
     import duckdb
 
     DATA.mkdir(parents=True, exist_ok=True, mode=0o700)  # a new folder is for this account only
@@ -2296,10 +2296,10 @@ def startup_problem():
 
 
 def main():
-    if _sys.argv[1:2] == ["setup"]:
-        return discovery.cli(_sys.modules[__name__], _sys.argv[2:])
+    if _sys.argv[1:2] in (["setup"], ["doctor"]):
+        return discovery.command(_sys.modules[__name__], *_sys.argv[1:])
     if not _sys.argv[1:] and _sys.stdin.isatty() and _sys.stdout.isatty():
-        return discovery.launch(_sys.modules[__name__])  # somebody typed "tq-arena": start it and open the browser
+        return discovery.launch(_sys.modules[__name__])  # somebody typed "tqarena": start it and open the browser
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=7860)
@@ -2326,7 +2326,7 @@ def main():
     if args.production:
         os.environ["TQ_ARENA_REQUIRE_AUTH"] = "1"
     if os.environ.get("TQ_ARENA_REQUIRE_AUTH") == "1" and not protected:
-        ap.error(f"Production mode requires a credential vault in {DATA}. Run tq-arena --init-vault first.")
+        ap.error(f"Production mode requires a credential vault in {DATA}. Run tqarena --init-vault first.")
     if args.no_login:
         from .local_owner import enable
         try:
@@ -2335,12 +2335,11 @@ def main():
             ap.error(str(exc))
         print(f"Sign-in free mode: vault unlocked for {user}; every request without its own session acts as the owner")
     app.state.port = args.port
-    problem = startup_problem()
-    if problem:
+    if problem := startup_problem():
         ap.error(problem)
     import uvicorn
-    from .startup import tls_options
-
+    from .startup import remember, tls_options
+    remember(DATA, args.host, args.port, args.tls_cert)
     # Ops long-polls (/api/wait, up to 900 s) would hold a graceful shutdown open; drop them after 5 s like slots.py does
     uvicorn.run(app, host=args.host, port=args.port, ws_max_size=1024*1024, timeout_graceful_shutdown=5 if ops else None,
                 **tls_options(args.tls_cert, args.tls_key, ap.error))

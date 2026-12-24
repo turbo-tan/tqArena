@@ -43,7 +43,7 @@ model that fits your graphics card, and downloads it only after you say yes. Or 
 
 ```sh
 uv tool install --python 3.13 ".[engine]"   # tqArena and tqLLM, about 2 GB on the disk
-tq-arena                      # stop it with Ctrl+C
+tqarena                                     # stop it with Ctrl+C
 ```
 
 The page opens in your browser. It shows a model for your card and the size of the download. Press **Download and start**. If
@@ -56,10 +56,10 @@ something is missing, for example the graphics driver, the page says what. More:
 
 ```sh
 uv sync               # the first time, this downloads what tqArena needs
-uv run tq-arena       # stop it with Ctrl+C
+uv run tqarena        # stop it with Ctrl+C
 ```
 
-Open [localhost:7860](http://localhost:7860/). Port in use? `uv run tq-arena --port 7862`, then open `localhost:7862`.
+Open [localhost:7860](http://localhost:7860/). Port in use? `uv run tqarena --port 7862`, then open `localhost:7862`.
 
 </details>
 

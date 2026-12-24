@@ -2861,11 +2861,7 @@ $("#stop").onclick = () =>
     notice("Stopped. The part above is saved.");
   });
 $("#prompt").onkeydown = (e) => {
-  if (e.isComposing) return;
-  if (
-    e.key === "Enter" &&
-    (e.ctrlKey || e.metaKey || ((enterToSend ?? document.body.classList.contains("easy")) && !e.shiftKey))
-  ) {
+  if (ui.sends(e, enterToSend)) {
     e.preventDefault();
     action(() => sendAll());
   }

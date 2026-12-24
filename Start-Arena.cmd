@@ -6,5 +6,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-uv run --locked tq-arena setup --guided
+uv run --locked tqarena setup --guided
 if errorlevel 1 pause

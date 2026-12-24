@@ -11,8 +11,8 @@ Do not expose the unauthenticated development mode on an untrusted network.
 ```sh
 umask 077
 uv sync --locked
-TQ_ARENA_DATA_DIR=/path/to/private/data uv run --no-sync tq-arena --init-vault
-TQ_ARENA_DATA_DIR=/path/to/private/data uv run --no-sync tq-arena --production --host 127.0.0.1 --port 7860
+TQ_ARENA_DATA_DIR=/path/to/private/data uv run --no-sync tqarena --init-vault
+TQ_ARENA_DATA_DIR=/path/to/private/data uv run --no-sync tqarena --production --host 127.0.0.1 --port 7860
 ```
 
 Initialization prompts locally for username/password and encrypts configuration
@@ -43,7 +43,7 @@ Description=tqArena
 [Service]
 WorkingDirectory=%h/tqArena
 Environment=TQ_ARENA_DATA_DIR=%h/tqarena-data
-ExecStart=%h/tqArena/.venv/bin/tq-arena --production --host 127.0.0.1 --port 7860
+ExecStart=%h/tqArena/.venv/bin/tqarena --production --host 127.0.0.1 --port 7860
 Restart=on-failure
 UMask=0077
 
@@ -68,7 +68,7 @@ numpy in this installation only, and start with `--no-sync` so uv keeps it:
 ```sh
 uv sync --locked
 uv pip install 'numpy==2.3.5'
-uv run --no-sync tq-arena --production --host 127.0.0.1 --port 7860
+uv run --no-sync tqarena --production --host 127.0.0.1 --port 7860
 ```
 
 Repeat the second line after each upgrade. The `Start-Arena` launchers and the
@@ -79,7 +79,7 @@ Docker image restore the newer numpy, so do not use them on such a machine.
 On a home network with your own certificate, Arena can serve https itself:
 
 ```sh
-tq-arena --production --host 192.0.2.10 --port 7860 --tls-cert arena.pem --tls-key arena.key
+tqarena --production --host 192.0.2.10 --port 7860 --tls-cert arena.pem --tls-key arena.key
 ```
 
 ## HTTPS reverse proxy

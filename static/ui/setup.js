@@ -111,8 +111,7 @@ window.setupHelper = (() => {
   $("#setupStop").onclick = () => run?.abort();
   prompt.oninput = () => ui.fit(prompt);
   prompt.onkeydown = event => {
-    if (event.isComposing || event.keyCode === 229 || event.key !== "Enter" || event.shiftKey) return;
-    if (!(event.ctrlKey || event.metaKey) && !(enterToSend ?? document.body.classList.contains("easy"))) return;
+    if (!ui.sends(event, enterToSend)) return;
     event.preventDefault();
     if (!$("#setupSend").disabled) $("#setupSend").click();
   };

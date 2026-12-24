@@ -322,5 +322,13 @@ window.ui = (() => {
     for (const link of part.querySelectorAll("a")) { link.target = "_blank"; link.rel = "noopener noreferrer"; }
     return part;
   }
-  return {el, field, fit, markdown, safeHtml, iconButton, menu, dialog, confirm, tell, ask, notice, busy, loading, empty};
+  /* Does this key press send the message? The same rule in every message box: Enter sends, Shift+Enter starts a new line.
+     With the setting off only Ctrl+Enter sends. A page without the setting at hand reads the saved one. */
+  function sends(event, setting) {
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229 || event.shiftKey) return false;
+    if (event.ctrlKey || event.metaKey) return true;
+    try { setting ??= JSON.parse(localStorage.getItem("tqa.ui.v2") || "{}").enterToSend; } catch { /* no saved settings */ }
+    return setting ?? true;
+  }
+  return {el, field, fit, sends, markdown, safeHtml, iconButton, menu, dialog, confirm, tell, ask, notice, busy, loading, empty};
 })();

@@ -19,7 +19,9 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
+from . import startup
 from .engine import is_wsl, port_free
+from .listen import listener_copy
 
 PORTS = ((8086, "tqllm", "tqserve"), (8090, "tqllm", "tqserve"),
          (8080, "llama.cpp", "llama.cpp"), (8000, "vllm", "vLLM"),
@@ -267,6 +269,7 @@ def open_local(server, port, url, no_open, serve=False, log_level=None):
     problem = server.startup_problem()
     if problem:
         raise SystemExit(problem)
+    startup.remember(server.DATA, "127.0.0.1", port)
     if not no_open:
         threading.Thread(target=open_when_ready, daemon=True).start()
     if hasattr(signal, "SIGHUP"):  # the terminal window is closed: end like Ctrl+C, so that the model stops too
@@ -276,7 +279,10 @@ def open_local(server, port, url, no_open, serve=False, log_level=None):
 
 
 def launch(server, first=7860):
-    """`tq-arena` without options: open the tqArena that runs already, else start one on the first free port."""
+    """`tqarena` without options: open the tqArena that runs already, else start one on the first free port."""
+    if url := startup.running(server.DATA):  # on whichever port it was started
+        print(f"tqArena is already running at {url}")
+        return open_browser(url)
     for port in range(first, first + 100):
         running = responding(port)
         if running or port_free(port):
@@ -288,9 +294,17 @@ def launch(server, first=7860):
     open_local(server, port, f"http://127.0.0.1:{port}/", False, log_level="warning")
 
 
+def command(server, name, *argv):
+    """`tqarena setup` and `tqarena doctor`."""
+    if name == "doctor":
+        from . import doctor
+        raise SystemExit(doctor.cli(server, argv))
+    return cli(server, argv)
+
+
 def cli(server, argv):
-    parser = argparse.ArgumentParser(prog="tq-arena setup")
-    parser.add_argument("--port", type=int, default=7860, help="Browser port for the Arena service")
+    parser = argparse.ArgumentParser(prog="tqarena setup")
+    parser.add_argument("--port", type=int, default=urlsplit(startup.running(server.DATA) or "").port or 7860, help="Browser port for the Arena service")
     parser.add_argument("--no-open", action="store_true", help="Print the URL without opening a browser")
     parser.add_argument("--serve", action="store_true", help="Start Arena on loopback after setup even with --no-open")
     parser.add_argument("--guided", action="store_true", help="Open the connection wizard without a terminal prompt")
@@ -299,6 +313,8 @@ def cli(server, argv):
     parser.add_argument("--model", help="Exact model ID to select with --auto")
     parser.add_argument("--unlock-file", help="Private two-line Arena credential file for unattended setup")
     args = parser.parse_args(argv)
+    if (copy := listener_copy(Path.home())).exists():  # after an update: the agents' listener is of the same version
+        copy.write_bytes(Path(__file__).with_name("listen.py").read_bytes())
     if not args.auto and (args.endpoint or args.model or args.unlock_file):
         parser.error("--endpoint, --model, and --unlock-file require --auto")
     if not 1 <= args.port <= 65535:

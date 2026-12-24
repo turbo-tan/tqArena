@@ -9,14 +9,14 @@ In the folder of this repository:
 
 ```sh
 uv sync
-uv run tq-arena
+uv run tqarena
 ```
 
 Open <http://localhost:7860>. Stop tqArena with Ctrl+C.
 
 - **Without a terminal:** double-click `Start-Arena.cmd` (Windows) or `Start-Arena.command` (macOS). On Linux run
   `./Start-Arena.command`. If tqArena already runs on port 7860, this opens that one.
-- **Another port:** `uv run tq-arena --port 7862`.
+- **Another port:** `uv run tqarena --port 7862`.
 - **Another place for your data:** set `TQ_ARENA_DATA_DIR`. Without it, chats and settings are in the folder `data`.
   Two running copies need two data folders and two ports.
 - **Older processors:** if the start stops with a message about numpy, see [Production](production.md#older-processors).
@@ -101,12 +101,12 @@ More: [Production](production.md#docker)
 
 ## Set up from the terminal
 
-`uv run tq-arena setup` lists the model servers and coding programs on this computer, and you choose a model there.
+`uv run tqarena setup` lists the model servers and coding programs on this computer, and you choose a model there.
 
 Without any question:
 
 ```sh
-uv run tq-arena setup --auto --no-open
+uv run tqarena setup --auto --no-open
 ```
 
 This saves a running local model as the default for new browsers and prints the address of the chat.
@@ -124,3 +124,17 @@ The command ends with an error when no matching model is ready.
 On Linux and macOS, tqArena also finds a tqLLM server that describes itself in
 `~/.local/state/tqllm/servers/<port>.json`. The file must be private. tqArena checks the process, address, port, context length and model list. If the server runs with a shorter
 context than you asked for, it must say that this is allowed. This was tested with a test file; other servers are found by port.
+## Check and repair
+
+`uv run tqarena doctor` looks at everything and changes nothing: does tqArena answer, is there room for its data, do the
+models answer, and does each coding agent hear the task board. Below every problem it says what to do. It ends with code 1
+when there is a problem, so a script can use it.
+
+After an update run `uv run tqarena setup` again. It keeps your settings and brings the listener of your agents to the same
+version.
+
+| Option of doctor | What it does |
+|---|---|
+| `--url ADDRESS` | Checks a tqArena at another address |
+| `--backups FOLDER` | Also checks how old the newest backup is |
+

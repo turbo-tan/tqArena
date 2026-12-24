@@ -50,3 +50,23 @@ def test_arena_serves_https_itself(tmp_path):
     finally:
         server.terminate()
         server.wait(20)
+
+
+def test_the_command_finds_the_server_on_any_port(tmp_path):
+    import socket
+
+    from tq_arena.startup import remember, running
+    assert running(tmp_path) is None
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        port = server.getsockname()[1]
+        remember(tmp_path, "0.0.0.0", port)
+        assert running(tmp_path) == f"http://127.0.0.1:{port}"
+        remember(tmp_path, "127.0.0.1", port, tls=True)
+        assert running(tmp_path) == f"https://127.0.0.1:{port}"
+    assert running(tmp_path) is None  # it has ended
+
+
+def test_the_command_has_its_name_and_the_first_one():
+    from importlib.metadata import entry_points
+    names = {e.name for e in entry_points(group="console_scripts") if e.value == "tq_arena.server:main"}
+    assert names == {"tqarena", "tq-arena"}

@@ -410,6 +410,7 @@ def test_connect_local_runs_fixed_argv(tmp_path, monkeypatch):
     fake.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" >> {log}\necho ---- >> {log}\n')
     fake.chmod(0o755)
     monkeypatch.setenv('PATH', str(tmp_path))
+    monkeypatch.setenv('HOME', str(tmp_path / 'home'))  # connecting also writes the hooks of the app
     assert connect_local('claude_code', 'http://127.0.0.1:7860', 'tqa_k', 'claude-box') == 'loom-claude-box'
     calls = log.read_text().split('----\n')
     assert calls[0].split() == ['mcp', 'remove', '--scope', 'user', 'loom-claude-box']
@@ -417,6 +418,7 @@ def test_connect_local_runs_fixed_argv(tmp_path, monkeypatch):
                                      'http://127.0.0.1:7860/agent/mcp', '--header', 'Authorization: Bearer tqa_k']
     with pytest.raises(LoomError):
         connect_local('opencode', 'http://x', 'k', 'n')
+    assert 'claude-box.key' in (tmp_path / 'home/.claude/settings.json').read_text()
 
 
 def test_local_model_agent_answers_through_loom_tools(arena):

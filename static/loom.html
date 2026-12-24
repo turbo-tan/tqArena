@@ -150,6 +150,7 @@ dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 10px;margin:0;f
 <script src="/static/vendor/purify.min.js"></script>
 <script src="/static/ui/ui.js"></script>
 <script src="/static/ui/tasks.js"></script>
+<script src="/static/ui/presence.js"></script>
 <script>
 "use strict";
 const {el} = ui, {api} = arenaTasks;
@@ -365,18 +366,16 @@ function knowAgents(agents) {
 }
 function colourOf(author) {
   if (!people.includes(author)) people.push(author);
-  return `var(--person-${people.indexOf(author) % 6 + 1})`;
+  return `var(--person-${[2, 5, 3, 4, 6, 1][people.indexOf(author) % 6]})`;
 }
 function message(m) {
-  const node = el("article", {class: "msg", "data-kind": m.kind},
+  const node = el("article", {class: m.author === "human" ? "msg mine" : "msg", "data-kind": m.kind},
     el("span", {class: "by mute small"}, el("b", {}, m.author === "human" ? "You" : "@" + m.author), ({plan: ", plan", gate: ", check", result: ", result"}[m.kind] || "") + ", " + when(m.created)),
     el("div", {class: "body md"}, ui.markdown(m.content, {comment: true})));
   if (m.author !== "human") node.style.setProperty("--who", colourOf(m.author));
   return node;
 }
-function thread(messages) {
-  return messages.filter(m => m.content).map(message);
-}
+const thread = (room, rid) => arenaPresence.thread(room, rid, message);
 
 function composer(rid, label) {
   const box = el("textarea", {"aria-label": label, rows: "2", placeholder: label + ". @name reaches an agent"});
@@ -386,7 +385,7 @@ function composer(rid, label) {
       try { await api("POST", `/api/rooms/${rid}/comment`, {content: box.value}); box.value = ""; await render(); } catch (e) { fail(e); }
     });
   }}, "Send");
-  box.oninput = () => ui.fit(box);
+  box.oninput = () => ui.fit(box); box.onkeydown = e => { if (ui.sends(e)) { e.preventDefault(); if (!send.disabled) send.click(); } };
   return el("div", {class: "row composer-row"}, box, send);
 }
 
@@ -783,7 +782,7 @@ async function renderTask(task, revision, background) {
         ? el('button', {class: 'pri', onclick: () => openBooking(task)}, 'Book a machine') : null,
       el("button", {icon: "link", onclick: () => copyTaskLink(task)}, "Copy link")),
     activity,
-    el("div", {class: "split"}, el("div", {class: "thread"}, thread(room.messages), reply), side));
+    el("div", {class: "split"}, el("div", {class: "thread"}, thread(room, task), reply), side));
 }
 
 const drafts = {};
@@ -806,12 +805,13 @@ async function renderChats() {
     if (tab !== "chats" || agent !== openChat) return;
     const reply = composer(rid, "Message to @" + agent);
     reply.querySelector("textarea").value = drafts[agent] || "";
-    pane = el("section", {class: "thread", "data-agent": agent, "aria-label": "Chat with " + agent}, el("h2", {}, "@" + agent), ...thread(room.messages), reply);
+    pane = el("section", {class: "thread", "data-agent": agent, "aria-label": "Chat with " + agent}, el("h2", {}, "@" + agent), ...thread(room, rid), reply);
   }
   const list = el("nav", {class: "chatlist", "aria-label": "Agent chats"}, chats.map(c => el("button", {
-    "aria-current": String(agent === c.agent), onclick: () => { openChat = c.agent; render(); }},
-    el("b", {}, "@" + c.agent), el("span", {class: "mute small"}, c.last ? (c.last.author === "human" ? "You: " : "") + c.last.content.slice(0, 60) : "No messages yet"))));
+    "aria-current": String(agent === c.agent), "data-agent": c.agent, onclick: () => { openChat = c.agent; render(); }},
+    el("b", {}, arenaPresence.dot(""), "@" + c.agent), el("span", {class: "mute small"}, c.last ? (c.last.author === "human" ? "You: " : "") + c.last.content.slice(0, 60) : "No messages yet"))));
   $("view").replaceChildren(el("div", {class: "chats"}, list, pane));
+  arenaPresence.mark(list).catch(fail);
 }
 
 const RUNTIME_LABEL = {model: "Local model", claude_code: "Claude Code", codex: "Codex", antigravity: "Antigravity", opencode: "OpenCode", hermes: "Hermes", kiro: "Kiro", rest: "Other program"};
@@ -954,7 +954,7 @@ function connectWizard(local, taken, models) {
         el("span", {class: "mute small"}, "It holds the key of this agent and is shown only now. Lost it? Choose New connect line in its menu."))),
       status);
   }
-  if (connected) box.append(el("div", {}, el("button", {class: "pri", onclick: () => { wizard = null; renderAgents(); }}, "Done")));
+  if (connected) box.append(w.check ||= arenaPresence.check(w.created.agent), el("div", {}, el("button", {class: "pri", onclick: () => { wizard = null; renderAgents(); }}, "Done")));
   return box;
 }
 

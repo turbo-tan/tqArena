@@ -23,3 +23,9 @@
   .board-page td[data-label]{display:grid;grid-template-columns:90px minmax(0,1fr)}
   .board-page td[data-label]::before{content:attr(data-label);color:var(--muted);font-size:var(--size-small)}
 }
+.messages{display:flex;flex-direction:column;gap:10px;min-width:0}
+.presence{display:flex;flex-wrap:wrap;gap:4px 16px;min-height:1.5em}
+.presence .row{gap:4px;align-items:center}
+.chatlist b{display:flex;align-items:center}
+/* My own messages: grey and on the right, as in a chat. Agents have a colour each. */
+.msg.mine{--who:var(--text);justify-self:end;align-self:flex-end;max-width:85%;border:0;background:var(--raised)}

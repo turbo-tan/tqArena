@@ -9,11 +9,11 @@ rights, except a missing graphics driver.
 
 ```sh
 uv tool install --python 3.13 ".[engine]"
-tq-arena
+tqarena
 ```
 
 The install needs about 2 GB on the disk. The model comes later, and only after you say yes. If the terminal does not know
-`tq-arena`, run `uv tool update-shell` and open a new terminal.
+`tqarena`, run `uv tool update-shell` and open a new terminal.
 
 ## What runs where
 
@@ -27,13 +27,13 @@ The install needs about 2 GB on the disk. The model comes later, and only after 
 
 ## The first start
 
-1. `tq-arena` starts the program and opens the page in your browser. Keep the terminal window open.
+1. `tqarena` starts the program and opens the page in your browser. Keep the terminal window open.
 2. The page looks for a model server on this computer. One that runs already is offered first; tqArena never stops it.
 3. Without one, a card shows the model for your graphics card, the size of the download, the free space and the folders.
    Nothing is downloaded before you press **Download and start**. Less than 10 percent free disk space is refused.
 4. The model downloads and loads, and an empty chat opens.
 
-The next time `tq-arena` starts the same model again, without a download, until you press **Stop the model** in Settings,
+The next time `tqarena` starts the same model again, without a download, until you press **Stop the model** in Settings,
 Connections. When a newer engine wants another model, the page asks again.
 
 ## Where things are

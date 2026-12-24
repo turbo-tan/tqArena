@@ -4,7 +4,7 @@ Steering file for AI coding agents (Claude Code, Codex, Cursor, ...). Read this 
 Branch, PR and commit rules for contributors: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What it is
-tqArena (package `tq_arena`, command `tq-arena`) is the tqLLM companion app: compare engines side by side, Rooms
+tqArena (package `tq_arena`, command `tqarena`) is the tqLLM companion app: compare engines side by side, Rooms
 (discussions between models and agents), tasks and agents (Loom), documents and knowledge, workspace and accounts.
 Product map, module/route map, storage and security model: `docs/architecture.md` (built vs planned is marked there).
 
@@ -58,6 +58,9 @@ Each session has its own mark of what it was shown, so two sessions of one agent
 | `... --hook` | for the hooks of your app: new events come with the next message, at a new session, and before you stop |
 | `... --run "COMMAND"` | starts a program with the events as JSON on its input, at most 12 times an hour (`--per-hour`). When it fails, the same events are tried again later |
 
+The connect line from **Tasks > Agents** sets all this up for Claude Code, Codex and Antigravity (`tq-arena-listen --setup APP`).
+By hand:
+
 Hooks for **Claude Code** (`~/.claude/settings.json`) and **Codex** (`~/.codex/hooks.json`). Add to what is there, do not replace it:
 
 ```json
@@ -101,7 +104,7 @@ Details of the board: `docs/loom.md`.
 ## Setup for a user (do this in order)
 1. Requires `uv` (https://docs.astral.sh/uv/) and Python 3.12 - 3.14 (uv gets it; the upper limit is the first Python without ready-made packages, `tests/test_install.py`). Node is NOT required (UI has no build step).
 2. `uv sync`
-3. For local development: `uv run tq-arena --port 7860`, then open http://127.0.0.1:7860. For production, initialize the encrypted vault with `--init-vault`, then use `--production` behind a trusted HTTPS proxy; see `docs/production.md`. Never expose unauthenticated development mode to an untrusted network.
+3. For local development: `uv run tqarena --port 7860`, then open http://127.0.0.1:7860. For production, initialize the encrypted vault with `--init-vault`, then use `--production` behind a trusted HTTPS proxy; see `docs/production.md`. Never expose unauthenticated development mode to an untrusted network.
 4. With `uv sync --extra engine` the first page offers a model for the graphics card (`docs/install.md`). Otherwise, on first launch, paste the running model server's address and press **Connect**.
    The quick form accepts `localhost:8086`, adds `/v1`, discovers models and saves.
    Optional names and keys are under **Connection options**. Use **Settings > Connections**
@@ -135,7 +138,9 @@ Remote engines (e.g. on a GPU box): prefer an SSH tunnel `ssh -N -L 8080:127.0.0
 | `tq_arena/loom.py`, `loom_runner.py`, `task_workspace.py`, `worker_slots.py` | Tasks and agents: agent keys, task cards, agent REST/MCP, built-in worker, container workspaces, fleet GPU slots (opt-in) |
 | `tq_arena/agent_tools.py` | Read-only agent tools offered in chats and Rooms |
 | `tq_arena/workspace.py`, `workspace_extras.py`, `memory_providers.py`, `moraine_import.py` | Knowledge, retrieval, memory, project decisions, Moraine import; scheduled prompts and isolated Python |
-| `tq_arena/startup.py` | Steps of the `tq-arena` command before the server runs: create the vault, https files |
+| `tq_arena/presence.py` | Which agent listens, has received a message, is answering (`static/ui/presence.js`) |
+| `tq_arena/doctor.py` | `tqarena doctor`: checks the installation, the models and the agents; changes nothing |
+| `tq_arena/startup.py` | Steps of the `tqarena` command before the server runs: create the vault, https files |
 | `tq_arena/auth.py`, `vault.py`, `team.py`, `mfa.py`, `access.py`, `local_owner.py` | Login, CSRF, vault, accounts, MFA, fail-closed access policy, `--no-login` |
 | `tq_arena/provider.py`, `connectors.py`, `provider_bridge.py`, `codex_provider.py`, `claude_provider.py` | Arena as a provider for coding clients; client sessions; CLI-login providers |
 | `tq_arena/setup_assistant.py`, `prompts.py`, `link_fetch.py` | Setup assistant, shared system prompt, bounded link fetches |

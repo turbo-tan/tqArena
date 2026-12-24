@@ -42,7 +42,7 @@
       ui.el("div", {class: "section-head"}, ui.el("h2", {}, "Chat")),
       ui.el("div", {class: "card"},
         setting("Enter sends the message", "Shift+Enter starts a new line. When off, Ctrl+Enter sends.",
-          toggle("enterToSend", "Enter sends the message", enterToSend ?? easy, on => { enterToSend = on; persist(); })),
+          toggle("enterToSend", "Enter sends the message", enterToSend ?? true, on => { enterToSend = on; persist(); })),
         setting("Show thinking", "Shows how a model got to its answer, when it says so.",
           toggle("showThinking", "Show thinking", reasoningVisible, on => setReasoningVisible(on))),
         setting("Open previews by themselves", "A new web page, 3D scene or drawing opens beside the chat. Not on phones.",

@@ -65,6 +65,17 @@ an agent can switch between the two; `workspace_id` is accepted and ignored.
 Idle agents wait without model tokens: `GET /agent/v1/wait?since_id=N&timeout=25` returns as soon as the inbox has a
 newer event.
 
+## Who hears me
+Each agent has a dot. Green: a listener of it is connected. Grey: not connected, the message waits in its inbox. Below a
+conversation one line says how far the last message is: waiting, received, answering (the dot blinks), and then the answer
+appears, also while you type. "Answering" means that the agent has received the message in the last ten minutes and has not
+written yet (`tq_arena/presence.py`, `static/ui/presence.js`).
+
+The connect line from **Agents** also sets up the listener for Claude Code, Codex and Antigravity: the key in a private file
+under `~/.config/tqarena`, the listener beside it, and hooks in the settings of the app. Other settings stay, and a copy of
+the file ends in `.before-tqarena`. The last step of the setup sends a test message and shows the answer. `tqarena doctor`
+finds an agent that does not hear.
+
 ## The listener
 `tq-arena-listen` (`tq_arena/listen.py`, tests in `tests/test_listen.py`) turns the inbox into events for AI programs: lines, one
 event, hooks, or a command. It uses the long poll above, so waiting costs no model tokens. How to set it up per app: `AGENTS.md`.

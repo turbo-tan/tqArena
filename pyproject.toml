@@ -38,7 +38,8 @@ test = [
 ]
 
 [project.scripts]
-tq-arena = "tq_arena.server:main"
+tqarena = "tq_arena.server:main"
+tq-arena = "tq_arena.server:main"  # its first name, for services and scripts that use it
 tq-arena-bridge = "tq_arena.provider_bridge:main"
 tq-arena-listen = "tq_arena.listen:main"
 tq-arena-improve = "tq_arena.improve.cli:main"

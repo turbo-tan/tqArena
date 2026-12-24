@@ -12,7 +12,7 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.12 - 3.14.
 
 ```sh
 uv sync
-uv run tq-arena --port 7860      # open http://127.0.0.1:7860
+uv run tqarena --port 7860      # open http://127.0.0.1:7860
 ```
 
 Development mode has no login: bind it to loopback only. Stop it with
