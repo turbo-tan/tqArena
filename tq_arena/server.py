@@ -170,6 +170,10 @@ def _validate_engine(eng):
     elif eng.get("kind") == "claude":
         if url != "claude" or eng.get("api_key") or eng.get("api_key_ref"):
             raise ValueError("Claude uses the program that is signed in on this computer, without a server URL or API key")
+        accepted = eng.get("risk_accepted")
+        if accepted is not None and not (isinstance(accepted, dict) and set(accepted) == {"warning", "at"}
+                                         and all(isinstance(v, str) and len(v) <= 40 for v in accepted.values())):
+            raise ValueError("The accepted warning needs its date and the time")
     elif url == "mock":
         if not TEST_MODE:
             raise ValueError("Mock engines require explicit test mode")
@@ -452,7 +456,7 @@ async def _models(eng):
         except (RuntimeError, asyncio.TimeoutError) as exc:
             raise ValueError("Cannot discover Codex models; check the local installation and login") from exc
     if eng.get("kind") == "claude":
-        return await ClaudeAdapter().models()
+        return await ClaudeAdapter().models(eng)
     if eng["base_url"] == "mock":
         return {"data": [{"id": eng["model"]}]}
     async with httpx.AsyncClient(timeout=5) as c:
@@ -1198,7 +1202,7 @@ async def _engine_chunks(client, eng, body, request_headers=None):
                 yield chunk
         return
     if eng.get("kind") == "claude":
-        async with aclosing(ClaudeAdapter().stream(body)) as stream:
+        async with aclosing(ClaudeAdapter().stream(eng, body)) as stream:
             async for chunk in stream:
                 yield chunk
         return

@@ -50,13 +50,16 @@ Before the first key, tqArena asks you to make a login, because keys are stored 
 It starts a fresh chat, cannot use the tools of tqArena, and reports token counts but no writing speed.
 
 **Claude (app on this computer)** uses the Claude Code program that you installed and signed in to yourself (`claude auth login`,
-it opens your browser). It is off until you connect it.
+it opens your browser). It is off until you connect it. The usual way is **Claude API (Anthropic)** with a key.
+
+> **This can put your Claude account at risk.** Anthropic tells programs like tqArena to use an API key, unless Anthropic approved
+> them. It has not approved tqArena. You have to accept this risk before the first use; tqArena saves the date in your settings.
 
 - It uses your own Claude plan and its limits. tqArena never sees, stores or passes on the login, and never uses an API key here.
 - Only the owner of this tqArena can use it. Other accounts and programs that use tqArena as a provider are refused.
 - Text only, without the tools of tqArena.
-- [Anthropic's rules](https://code.claude.com/docs/en/legal-and-compliance) decide whether you may use your plan this way.
-  They do not describe this exact case. The way they name for programs like this one is an API key: **Claude API (Anthropic)**.
+- Read [Anthropic's rules](https://code.claude.com/docs/en/legal-and-compliance) first. Accepting the warning does not change them.
+- An agent that joins the task board is something else: Claude Code then runs as its own app, see [Loom](loom.md).
 
 For Google models use **Gemini API** with a key from Google AI Studio. An Antigravity login does not work in tqArena.
 

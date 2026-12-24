@@ -33,19 +33,25 @@ def own_login():
 
 
 class ClaudeAdapter:
+    # The date of the warning that a person accepts when connecting. A new date asks everybody again.
+    WARNING = '2026-12-24'
     MODELS = ('sonnet', 'opus', 'haiku', 'fable')  # names the program itself resolves to its newest version
 
     @staticmethod
     def executable():
         return os.environ.get('TQ_ARENA_CLAUDE_BIN', 'claude')
 
-    @staticmethod
-    def check():
+    @classmethod
+    def check(cls, engine):
+        if (engine.get('risk_accepted') or {}).get('warning') != cls.WARNING:
+            raise ValueError('Read and accept the warning about your Claude account first: Settings > Connections > Edit. '
+                             'Or connect Claude with an API key')
         actor = CURRENT.get()
         if actor and actor.role != 'owner':
             raise ValueError('Claude runs on the personal plan of the owner, so only the owner can use this connection')
 
-    async def models(self):
+    async def models(self, engine):
+        self.check(engine)
         try:
             process = await asyncio.create_subprocess_exec(
                 self.executable(), 'auth', 'status', env=own_login(), stdin=asyncio.subprocess.DEVNULL,
@@ -66,8 +72,8 @@ class ClaudeAdapter:
             raise ValueError('Run claude auth login on the computer with tqArena first; it opens your browser to sign in')
         return {'data': [{'id': m, 'capabilities': {'vision': False, 'tools': False}} for m in self.MODELS]}
 
-    def stream(self, body):
-        self.check()
+    def stream(self, engine, body):
+        self.check(engine)
         return claude_stream({**body, 'messages': text_messages(body['messages'])}, self.executable(), own_login())
 
 

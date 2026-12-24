@@ -1791,6 +1791,21 @@ function renderMessage(p, m, body) {
 }
 // Kinds of connection. hosted: a company runs it, so messages leave this computer and can cost money.
 let engineSuggestion = null;
+// The date matches ClaudeAdapter.WARNING: the server refuses the connection until this warning was accepted.
+const CLAUDE_WARNING = "2026-12-24";
+function claudeWarning(useKey) {
+  const box = ui.el("input", {type: "checkbox", class: "claude-accept"});
+  const element = ui.el("div", {class: "approve claude-warning", role: "group", "aria-label": "Warning about your Claude account"},
+    ui.el("strong", {}, "This can put your Claude account at risk"),
+    ui.el("p", {class: "help"}, "Anthropic tells programs like tqArena to use an API key, unless Anthropic approved them. It has not approved tqArena. Anthropic can limit or close your account without notice."),
+    ui.el("p", {class: "help"}, ui.el("a", {href: "https://code.claude.com/docs/en/legal-and-compliance", target: "_blank", rel: "noopener"}, "Read Anthropic's rules")),
+    useKey && ui.el("div", {}, ui.el("button", {class: "claude-use-key", onclick: useKey}, "Use an API key instead")),
+    ui.el("label", {class: "check"}, box, " I have read the rules. I use my own Claude account and accept this risk."));
+  return {element, box, accepted: () => {
+    if (!box.checked) { box.focus(); throw new Error("Tick the box to accept the risk, or use an API key."); }
+    return {warning: CLAUDE_WARNING, at: new Date().toISOString()};
+  }};
+}
 const ENGINE_PROVIDERS = {
   tqllm: {name: "tqserve (tqLLM)", port: "8086", hint: ""},
   "llama.cpp": {name: "llama.cpp", port: "8080"},
@@ -1798,7 +1813,7 @@ const ENGINE_PROVIDERS = {
   "openai-api": {hosted: true, name: "OpenAI API", url: "https://api.openai.com/v1", key: true, choose: true, hint: "Use a key from the OpenAI platform. It is billed separately from ChatGPT."},
   codex: {hosted: true, name: "ChatGPT / Codex", url: "codex", choose: true, program: true, hint: "Uses the Codex program that is signed in on this computer. Run codex login first. No key is needed."},
   anthropic: {hosted: true, name: "Claude API (Anthropic)", url: "https://api.anthropic.com/v1", key: true, choose: true, hint: "Use a key from the Claude Console."},
-  claude: {hosted: true, name: "Claude (app on this computer)", url: "claude", choose: true, program: true, hint: "Uses the Claude Code program that you signed in to on this computer, with your own Claude plan and its limits. tqArena never sees your login. Sign in once with: claude auth login. Whether Anthropic allows your use is between you and Anthropic."},
+  claude: {hosted: true, name: "Claude (app on this computer)", url: "claude", choose: true, program: true, hint: "Uses the Claude Code program that you signed in to on this computer, with your own Claude plan and its limits. tqArena never sees your login. Sign in once with: claude auth login."},
   gemini: {hosted: true, name: "Gemini API (Google)", url: "https://generativelanguage.googleapis.com/v1beta/openai", key: true, choose: true, hint: "Use a key from Google AI Studio. An Antigravity login does not work here."},
   openrouter: {hosted: true, name: "OpenRouter", url: "https://openrouter.ai/api/v1", key: true, choose: true},
   deepseek: {hosted: true, name: "DeepSeek", url: "https://api.deepseek.com", key: true, choose: true},
@@ -1907,6 +1922,7 @@ function connectCard({onClose, done = useConnection, word = "Start chatting"} = 
     const model = ui.el("select", {class: "ob-model", "aria-label": "Model"});
     const modelField = ui.el("label", {class: "field", hidden: true}, ui.el("span", {}, "Model"), model);
     const hint = ui.el("p", {class: "help ob-hint"});
+    const warning = claudeWarning(() => { kind.value = "anthropic"; kind.onchange(); key.focus(); });
     const keyField = ui.el("label", {class: "field"}, ui.el("span", {}, isKey ? "API key" : "API key, if the server asks for one"), key,
       ui.el("small", {class: "help"}, "Kept on this computer. It is not shown again."));
     const example = ui.el("span", {}, "127.0.0.1:8086");
@@ -1930,6 +1946,8 @@ function connectCard({onClose, done = useConnection, word = "Start chatting"} = 
       hint.textContent = provider().hint || "";
       hint.hidden = !hint.textContent;
       keyField.hidden = !!provider().program;
+      warning.box.checked = false;
+      warning.element.hidden = kind.value !== "claude";
       if (isKey) { url.value = provider().url; urlField.hidden = keyField.hidden; }
       name.placeholder = provider().name;
       // In Docker the server names another host than 127.0.0.1 for programs on this computer.
@@ -1942,7 +1960,7 @@ function connectCard({onClose, done = useConnection, word = "Start chatting"} = 
     form.replaceChildren(...[
       ui.el("h3", {}, isKey ? "Use an API key" : "Enter an address"),
       isKey && ui.el("p", {class: "ob-cost"}, "Messages go to this company and can cost money."),
-      ...(isKey ? [ui.el("label", {class: "field"}, ui.el("span", {}, "Service"), kind), hint, keyField]
+      ...(isKey ? [ui.el("label", {class: "field"}, ui.el("span", {}, "Service"), kind), hint, warning.element, keyField]
         : [urlField, ui.el("label", {class: "field"}, ui.el("span", {}, "What runs there"), kind), hint]),
       more, modelField, error,
       ui.el("div", {class: "dialog-actions"}, ui.el("button", {onclick: () => { form.hidden = true; ways.hidden = false; address.focus(); }}, "Cancel"), submit)].filter(Boolean));
@@ -1960,6 +1978,7 @@ function connectCard({onClose, done = useConnection, word = "Start chatting"} = 
         if (key.value && !await window.arenaEnsureCredentials()) throw new Error("Set a password to keep keys safe. Your details are still here.");
         const engine = {id: "engine-" + newId().slice(0, 8), name: name.value.trim() || freeName(provider().name, base_url), kind: kind.value, base_url, model: "", api_key: key.value};
         if (provider().program) engine.metrics_mode = "usage_only";
+        if (kind.value === "claude") engine.risk_accepted = warning.accepted();
         const result = await post("/api/engines/test", {engine}).catch(e => { throw new Error(connectProblem(e.message, base_url)); });
         const models = (result.data || result.models || []).map(m => typeof m === "string" ? m : m.id);
         if (!models.length) throw new Error("The server answers but has no model. Load a model there, then try again.");
@@ -3204,6 +3223,9 @@ function editConnection(engine) {
   const kinds = Object.entries(ENGINE_PROVIDERS), kind = ui.el("select", {}, ...kinds.map(([value, p]) => new Option(p.name, value)));
   if (!ENGINE_PROVIDERS[engine.kind]) kind.append(new Option(engine.kind, engine.kind));
   kind.value = engine.kind;
+  const warning = claudeWarning(), mustAccept = () => kind.value === "claude" && engine.risk_accepted?.warning !== CLAUDE_WARNING;
+  kind.onchange = () => { warning.element.hidden = !mustAccept(); };
+  kind.onchange();
   const clear = ui.el("input", {type: "checkbox"});
   const abilities = [["vision", "Read images"], ["reasoning", "Show its thinking"], ["thinking", "Thinking on and off"], ["reasoning_effort", "Choose how long it thinks"], ["token_telemetry", "Count tokens while it writes"]]
     .map(([cap, label]) => { const box = ui.el("input", {type: "checkbox", "data-cap": cap}); box.checked = Boolean(engine.capabilities?.[cap]); return [cap, box, ui.el("label", {class: "check"}, box, " " + label)]; });
@@ -3211,7 +3233,7 @@ function editConnection(engine) {
   const save = ui.el("button", {class: "pri", type: "submit"}, "Save");
   const form = ui.el("form", {class: "stack", novalidate: ""},
     ui.el("div", {class: "dialog-head"}, ui.el("h2", {id: "editConnectionTitle"}, "Edit connection"), ui.iconButton("close", "Close", () => box.close())),
-    field("Name", name), field("Address", url, "Where the model server listens, for example 127.0.0.1:8086."), field("Type", kind),
+    field("Name", name), field("Address", url, "Where the model server listens, for example 127.0.0.1:8086."), field("Type", kind), warning.element,
     field("Model", model, "Leave it empty to use the model that is loaded."),
     field("API key", key, "Kept on this computer. It is not shown again."),
     engine.api_key_configured && ui.el("label", {class: "check"}, clear, " Remove the saved key"),
@@ -3230,6 +3252,8 @@ function editConnection(engine) {
       if (!next.id) { id.focus(); throw new Error("Enter an ID first."); }
       if (!ENGINE_PROVIDERS[kind.value]?.program && !["mock", "codex", "claude"].includes(url.value.trim())) next.base_url = engineAddress(url.value, kind.value !== "deepseek" && url.value.trim() !== engine.base_url);
       else next.base_url = ENGINE_PROVIDERS[kind.value]?.program ? kind.value : url.value.trim();
+      if (kind.value !== "claude") delete next.risk_accepted;
+      else if (mustAccept()) next.risk_accepted = warning.accepted();
       delete next.api_key_configured;
       if (key.value) {
         if (!await window.arenaEnsureCredentials()) throw new Error("Set a password to keep keys safe. Your changes are still here.");
