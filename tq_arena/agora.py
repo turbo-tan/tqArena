@@ -12,6 +12,7 @@ import httpx
 from .admission import EngineAdmission
 from . import agent_tools, crew, image_gen, room_agents, synthesis
 from .chat_settings import off_tools
+from .local_owner import host_owner
 from .prompts import answer_without_tools, assistant_prompt, user_instructions
 
 MENTION = re.compile(r"(?<![\w.-])@([a-z0-9][a-z0-9_-]*)", re.I)
@@ -49,6 +50,10 @@ def settings(value):
     result["crew"] = crew.validate_crew(result["crew"])
     result["synthesis"] = synthesis.validate_synthesis(result.get("synthesis"))
     return result
+
+
+def runner_of(value):
+    return ((value or {}).get("crew") or {}).get("runner") or {}
 
 
 def _slugify_member(name, used):
@@ -459,6 +464,9 @@ class RoomManager:
 
     async def crew_remote(self, rid, slug, runner, prompt):
         """Run one worker's tasks on a remote agentd (a git worktree on that machine); post the summary, test output and diff as its reply"""
+        accounts = getattr(self.server, "team_manager", None)
+        if accounts and accounts.current_user():
+            raise PermissionError(crew.RUNNER_REFUSAL)
         token = os.getenv("TQ_AGENTD_TOKEN", "")
         if not token:
             raise ValueError("Set TQ_AGENTD_TOKEN to use a crew runner")
@@ -879,6 +887,11 @@ class RoomManager:
 def install(server):
     manager = RoomManager(server)
     router = APIRouter()
+    runner_owner = host_owner(server, crew.RUNNER_REFUSAL)
+
+    def check_runner(req, new, before):
+        if runner_of(new) and runner_of(new) != runner_of(before["settings"] if before else {}):
+            runner_owner(req)
 
     def idle(rid):
         r = manager.room(rid)
@@ -905,9 +918,10 @@ def install(server):
             source_room = server.get_store().room(source) if source is not None else None
             if source is not None and source_room is None:
                 raise ValueError("Room to copy participants from was not found")
-            initial_settings = value.get("settings", source_room["settings"] if source_room else {})
+            initial_settings = settings(value.get("settings", source_room["settings"] if source_room else {}))
+            check_runner(req, initial_settings, source_room)
             return server.get_store().create_room(
-                settings(initial_settings), sid, clone_participants_from=source
+                initial_settings, sid, clone_participants_from=source
             )
         except (ValueError, TypeError, AttributeError) as exc:
             raise HTTPException(422, str(exc)) from exc
@@ -970,6 +984,7 @@ def install(server):
             rules = settings({"speakers": min(len(members), 2), "reply_limit": 1} | (body.get("settings") or {}) | {"chair": first_slug})
         except (ValueError, TypeError, AttributeError) as exc:
             raise HTTPException(422, str(exc) or "Invalid room settings") from exc
+        check_runner(req, rules, existing_room)
         if created_new:
             created = store.create_room(
                 rules,
@@ -1180,7 +1195,9 @@ def install(server):
     async def patch(rid: str, req: Request):
         r = idle(rid)
         try:
-            server.get_store().update_room_settings(rid, settings(r["settings"] | await req.json()))
+            changed = settings(r["settings"] | await req.json())
+            check_runner(req, changed, r)
+            server.get_store().update_room_settings(rid, changed)
             return manager.room(rid)
         except (ValueError, TypeError) as exc:
             raise HTTPException(422, str(exc)) from exc
@@ -1194,6 +1211,9 @@ def install(server):
         if not isinstance(value, dict):
             raise HTTPException(422, "Message must be an object")
         content = value.get("content")
+        command = CREW_CMD.fullmatch(content.strip()) if isinstance(content, str) else None
+        if command and crew.reaches_runner(command.group(1), runner_of(manager.room(rid)["settings"])):
+            runner_owner(req)
         ids = value.get("attachment_ids", [])
         if not isinstance(ids, list) or len(ids) > 20 or any(not isinstance(aid, str) for aid in ids):
             raise HTTPException(422, "Invalid room attachments")

@@ -161,6 +161,16 @@ def directive(phase, **kw):
     raise ValueError(phase)
 
 
+RUNNER_REFUSAL = "Only the owner, signed in or on this computer, can let a team work on another machine"
+
+
+def reaches_runner(arg, runner):
+    """This /crew command names a machine for the workers, or starts a team whose workers have one. That machine gets the
+    owner's token (TQ_AGENTD_TOKEN), so its address is not for everybody."""
+    words = arg.lower().split() or [""]
+    return words[1:] != ["off"] if words[0] == "runner" else bool(runner) and words[0] not in (*SETUP_WORDS, "reset")
+
+
 SETUP_WORDS = ("roles", "role", "unrole", "set", "runner")
 
 
