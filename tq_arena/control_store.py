@@ -56,8 +56,9 @@ class ControlStore:
             return seq
 
     def control_events(self, owner, after=0, limit=200):
+        # The number of the row goes last: a body can carry a "seq" of its own (a mention has the one of its Room message).
         return [
-            {"seq": r["seq"], **json.loads(r["body"])}
+            {**json.loads(r["body"]), "seq": r["seq"]}
             for r in self._q(
                 "SELECT seq,body FROM control_events WHERE owner=? AND seq>? ORDER BY seq LIMIT ?",
                 [owner, after, min(limit, 1000)],

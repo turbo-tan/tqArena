@@ -122,6 +122,20 @@ def test_create_task_is_idempotent(arena):
     assert arena.get(f"/api/rooms/{t1['id']}").status_code == 200
 
 
+def test_inbox_numbers_follow_the_inbox_not_the_rooms(arena):
+    """Mentions in two tasks once repeated the numbers of the Room messages: marking all as read then never ended and
+    stopped the whole server."""
+    lead, w = agent(arena, 'lead')['key'], agent(arena, 'w')['key']
+    for rid in (task_room(arena), task_room(arena)):
+        for text in ('@w one', '@w two'):
+            ok(verb(arena, lead, 'add_task_comment', task_id=rid, body=text))
+    ids = [e['id'] for e in ok(verb(arena, w, 'get_inbox'))['events']]
+    assert ids == [1, 2, 3, 4]
+    assert [e['id'] for e in ok(verb(arena, w, 'get_inbox', since_id=2))['events']] == [3, 4]
+    assert ok(verb(arena, w, 'mark_inbox_read')) == {'read_up_to': 4}
+    assert ok(verb(arena, w, 'get_inbox'))['events'] == []
+
+
 def test_inbox_mentions_and_owner_events(arena):
     rid = task_room(arena)
     lead, w = agent(arena, 'lead')['key'], agent(arena, 'w')['key']
