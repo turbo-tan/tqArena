@@ -44,16 +44,21 @@ window.arenaTaskBar = (() => {
   /* go(tab) opens a tab. page(): what the open page offers: {add(tab), projects()}, or nothing while it loads. */
   function make({panel, go, page}) {
     let at = {tab: "tasks"};
+    // The page of Tasks says what it offers once it has loaded. A press before that is answered then, not lost.
+    const loading = () => at.machines === undefined || (at.tab === "tasks" && !page());
+    let menuWaits = false, addWaits = null;
+    const waitToAdd = tab => { addWaits = tab; add.setAttribute("aria-busy", String(Boolean(tab))); };
     const count = el("span", {class: "count", "aria-hidden": "true", hidden: true});
     const tabs = Object.fromEntries(Object.entries({...TABS, ...MORE}).map(([tab, [text, icon]]) => [tab,
       el("button", {role: "tab", id: "tab-" + tab, class: tab in MORE ? "wide" : undefined, icon, "aria-controls": panel, "aria-label": text, title: text, onclick: () => go(tab)},
         el("span", {class: "word"}, text), tab === "chats" && count)]));
-    const add = ui.iconButton("plus", ADD.tasks, () => page()?.add(at.tab), {class: "narrow"});
+    const add = ui.iconButton("plus", ADD.tasks, () => loading() ? waitToAdd(at.tab) : page()?.add(at.tab), {class: "narrow"});
     const more = ui.iconButton("more", "Tasks menu", undefined, {class: "narrow upright"});
-    ui.menu(more, () => {
+    const menu = ui.menu(more, () => {
+      menuWaits = loading();
       const projects = at.tab === "tasks" && page()?.projects();
       return [...(at.machines ? Object.entries(MORE).map(([tab, [label, icon]]) => ({label, icon, run: () => go(tab)})) : []),
-        projects && at.machines && "line", ...(projects ? projectItems(projects) : [])];
+        projects && at.machines && "line", ...(projects ? projectItems(projects) : []), menuWaits && {title: "Loading..."}];
     }, {align: "end", label: "Tasks menu", onOpen: node => node.classList.add("project-menu")});
     const node = el("div", {class: "task-bar"}, el("div", {role: "tablist", "aria-label": "Tasks"}, Object.values(tabs)), add, more);
 
@@ -76,8 +81,14 @@ window.arenaTaskBar = (() => {
       node.classList.toggle("full", !add.hidden && !more.hidden);
       node.classList.toggle("many", Boolean(at.machines));
       node.classList.toggle("opened", Boolean(at.open));
+      if (loading()) return;
+      if (menuWaits) { menuWaits = false; menu.refresh(); }
+      const wanted = addWaits;
+      if (wanted) { waitToAdd(null); if (wanted === at.tab) page()?.add(wanted); }
     }
-    return {node, show};
+    // Somebody who left does not get the dialog of "+" later.
+    const leave = () => { if (addWaits) waitToAdd(null); };
+    return {node, show, leave};
   }
   return {make, name, pinned, projectName, projectItems, TABS: Object.keys(TABS)};
 })();

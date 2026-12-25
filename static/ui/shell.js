@@ -180,6 +180,7 @@ window.arenaShell = (() => {
     taskBack.hidden = !open;
     taskBack.setAttribute("aria-label", taskAt.chat ? "All chats" : "All tasks");
     if (here) taskBar.show({tab: taskAt.tab || "tasks", machines: taskAt.machines, open});
+    else taskBar.leave();
   }
   function sync() {
     const open = narrow.matches ? mobileOpen : desktopOpen, chat = current === "chat", room = current === "room";

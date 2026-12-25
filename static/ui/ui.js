@@ -85,6 +85,14 @@ window.ui = (() => {
       });
       return node;
     }
+    const focusItem = items => (items.find(item => item.getAttribute("role") === "menuitemradio" && item.getAttribute("aria-checked") === "true") || items[0])?.focus({preventScroll: true});
+    // New items for a menu that was opened before they were known.
+    function refresh() {
+      if (fixed || !isOpen()) return;
+      fill(open, source());
+      follow();
+      focusItem(menuItems(open));
+    }
     function show() {
       if (button.disabled || isOpen()) return;
       if (!fixed) {
@@ -103,7 +111,7 @@ window.ui = (() => {
           .every(side => items.some(item => line.compareDocumentPosition(item) & side));
       });
       place(open, button, align);
-      (items.find(item => item.getAttribute("role") === "menuitemradio" && item.getAttribute("aria-checked") === "true") || items[0])?.focus({preventScroll: true});
+      focusItem(items);
     }
     if (fixed) prepare(fixed);
     button.setAttribute("aria-haspopup", "menu");
@@ -119,7 +127,7 @@ window.ui = (() => {
     button.addEventListener("keydown", event => {
       if (event.key === "ArrowDown" && !isOpen()) { event.preventDefault(); show(); }
     });
-    return {show, close, isOpen, get element() { return open; }};
+    return {show, close, isOpen, refresh, get element() { return open; }};
   }
 
   /* A dialog with a title and a close button. It is gone from the page when it closes. */

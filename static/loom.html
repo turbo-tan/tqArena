@@ -1050,7 +1050,7 @@ async function renderAgents() {
       return;
     }
     ownerSignedIn = Boolean(s.configured && s.authenticated && s.role === "owner");
-    machinesOn = (await api("GET", "/api/loom/projects")).machines;
+    ({machines: machinesOn, projects: projectList} = await api("GET", "/api/loom/projects"));
   } catch (e) { fail(e); }
   arenaTasks.header(tab, {machines: machinesOn, pick: navigate});
   route();

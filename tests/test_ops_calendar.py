@@ -83,6 +83,48 @@ def test_series_is_atomic_and_calendar_displays_claims(ops_arena):
     assert all(item["state"] == "cancelled" for item in after["bookings"] if item["task_id"] == task)
 
 
+@pytest.fixture
+def slow_tasks(page, ops_arena):
+    """Tasks on a phone, while its page is held back. The page says late that there are machines and projects."""
+    arena, owner, task = ops_arena
+    page.context.add_cookies([{"name": "arena_session", "value": owner.cookies["arena_session"], "url": arena.url}])
+    page.set_viewport_size({"width": 390, "height": 844})
+    held = []
+    page.route("**/loom?*", lambda route: held.append(route))
+    page.goto(arena.url)
+    with page.expect_request("**/loom?*"):
+        go(page, "tasks")
+    return lambda: held.pop().continue_()
+
+
+@pytest.mark.e2e
+@pytest.mark.critical
+def test_tasks_menu_opened_while_loading_gets_its_items(page, slow_tasks):
+    page.get_by_role("button", name="Tasks menu").click()
+    menu = page.get_by_role("menu", name="Tasks menu")
+    expect(menu).to_have_text("Loading...")
+    slow_tasks()
+    expect(menu.get_by_role("menuitemradio", name="All projects")).to_be_visible()
+    expect(menu.get_by_text("Loading...")).to_have_count(0)
+    menu.get_by_role("menuitem", name="Calendar").click()
+    expect(page.frame_locator("#loomFrame").get_by_role("button", name="Book a machine")).to_be_enabled()
+
+
+@pytest.mark.e2e
+@pytest.mark.critical
+@pytest.mark.parametrize("left", [False, True])
+def test_new_task_pressed_while_loading_opens_when_ready(page, slow_tasks, left):
+    page.get_by_role("button", name="New task").click()
+    if left:  # somebody who went away gets no dialog later
+        go(page, "chat")
+    slow_tasks()
+    frame = page.frame_locator("#loomFrame")
+    if left:
+        go(page, "tasks")
+    expect(frame.locator(".card").first).to_be_visible()
+    expect(frame.locator("#newTask")).to_be_visible(visible=not left)
+
+
 @pytest.mark.e2e
 @pytest.mark.critical
 def test_mobile_calendar_books_and_cancels_recurring_slots(page, ops_arena):

@@ -200,6 +200,11 @@ class Recorder:
     def click(self, target, **where):
         self.point(target, **where)
         self.rest(.12)
+        for _ in range(3):  # the page may still move, for example when a message comes in
+            box, (x, y) = target.bounding_box(), self.at
+            if box and box['x'] <= x <= box['x'] + box['width'] and box['y'] <= y <= box['y'] + box['height']:
+                break
+            self.point(target, **where)
         self.clicks.append(time.time())
         self.page.mouse.click(*self.at)
         self.rest(.3)
