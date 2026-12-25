@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="/static/ui/theme.css">
 <link rel="stylesheet" href="/static/ui/season.css">
 <link rel="stylesheet" href="/static/ui/ui.css">
-<link rel="stylesheet" href="/static/ui/chat.css">
+<link rel="stylesheet" href="/static/ui/switcher.css"><link rel="stylesheet" href="/static/ui/thread-view.css"><link rel="stylesheet" href="/static/ui/chat.css">
 <link rel="stylesheet" href="/static/ui/rooms.css">
 <link rel="stylesheet" href="/static/ui/places.css">
 <script src="/static/vendor/marked.min.js"></script>
@@ -74,15 +74,15 @@
     <button role="menuitem" type="button" id="quickBlind" data-icon="question"><span>Smart Compare<small>Two answers, names hidden until you vote</small></span></button>
   </div>
   <div id="moreMenu" aria-label="Chat menu">
-    <button role="menuitem" type="button" id="chatRename" data-icon="edit">Rename</button>
+    <button role="menuitem" type="button" id="chatRename" data-for="chat room" data-icon="edit">Rename</button>
     <button role="menuitem" type="button" id="chatExport" data-for="chat" data-icon="download">Export</button>
     <button role="menuitem" type="button" id="quickTeam" data-for="chat" data-icon="rooms">Turn into a Room</button>
     <button role="menuitem" type="button" id="moreCompare" data-for="chat" data-icon="compare">Compare</button>
     <button role="menuitem" type="button" id="roomMenuSettings" data-for="room" data-icon="settings">Room settings</button>
     <button role="menuitemcheckbox" type="button" id="roomMenuCompact" data-for="room" data-icon="shrink" aria-checked="false"><span>Compact spacing</span></button>
-    <button role="menuitem" type="button" id="roomMenuCollapse" data-for="room" data-icon="down">Collapse all messages</button>
-    <button role="menuitemcheckbox" type="button" id="moreReasoning" data-icon="think" aria-checked="true"><span>Show thinking</span></button>
-    <button role="menuitemcheckbox" type="button" id="moreMode" data-icon="settings" aria-checked="false"><span>Expert controls<small>Speed numbers, model options and up to four windows</small></span></button>
+    <div id="moreView" role="group" aria-label="View" data-for="room tasks"></div>
+    <button role="menuitemcheckbox" type="button" id="moreReasoning" data-for="chat room" data-icon="think" aria-checked="true"><span>Show thinking</span></button>
+    <button role="menuitemcheckbox" type="button" id="moreMode" data-for="chat room" data-icon="settings" aria-checked="false"><span>Expert controls<small>Speed numbers, model options and up to four windows</small></span></button>
     <hr>
     <button role="menuitem" type="button" id="roomMenuClear" data-for="room" data-icon="trash" class="danger">Clear messages</button>
     <button role="menuitem" type="button" id="roomMenuDelete" data-for="room" data-icon="trash" class="danger">Delete room</button>
@@ -255,7 +255,7 @@
     </section>
     <small id="roomSetupMsg" role="alert" class="room-setup-msg"></small>
   </div>
-  <div class="room-thread-wrap"><div id="roomStart" class="room-start" role="status" hidden><p id="roomStartText"></p><button type="button" id="roomStartAction" class="pri"></button></div><div id="roomCrewBar" class="crew-bar" role="status" hidden></div><div class="room-display-controls room-float"><button id="roomCompact" aria-pressed="false" title="Use tighter spacing">Compact</button><button id="roomCollapseAll" title="Collapse or expand all messages">Collapse all</button></div><div id="roomThread" role="log" aria-live="polite"></div><button id="roomJump" class="room-jump" data-icon="down" hidden>Jump to latest</button></div>
+  <div class="room-thread-wrap"><div id="roomStart" class="room-start" role="status" hidden><p id="roomStartText"></p><button type="button" id="roomStartAction" class="pri"></button></div><div id="roomCrewBar" class="crew-bar" role="status" hidden></div><div class="room-display-controls room-float"><button id="roomCompact" aria-pressed="false" title="Use tighter spacing">Compact</button></div><div id="roomThread" role="log" aria-live="polite"></div><button id="roomJump" class="room-jump" data-icon="down" aria-label="Jump to latest" hidden></button></div>
   <div id="roomComposer"><ul id="roomSuggest" class="room-suggest" role="listbox" aria-label="Suggestions" hidden></ul><textarea id="roomPrompt" rows="1" aria-label="Room message" placeholder="Message the room" aria-autocomplete="list" aria-controls="roomSuggest"></textarea>
     <div id="roomPlusMenu" aria-label="Add to the room">
       <button type="button" role="menuitem" id="roomAttachFiles" data-icon="clip">Attach files</button>
@@ -379,7 +379,7 @@
 </div></div>
 <script src="/static/ui/ui.js"></script>
 <script src="/static/ui/scene.js"></script>
-<script src="/static/ui/shell.js"></script>
+<script src="/static/ui/agent-status.js"></script><script src="/static/ui/switcher.js"></script><script src="/static/ui/thread-view.js"></script><script src="/static/ui/shell.js"></script>
 <script src="/static/ui/sign-in.js"></script>
 
 <script>
@@ -829,7 +829,7 @@ function paneEl(p) {
   el.innerHTML = `<div class="pane-head"><span class="dot"></span><select class="eng" aria-label="Connection">${engineOptions(p.engine)}</select><select class="model" aria-label="Model"><option value="">Default model</option></select><button type="button" class="icon ghost cfg" data-icon="settings" aria-label="Model options"></button><button type="button" class="icon ghost clr" data-icon="trash" aria-label="Clear messages"></button><button type="button" class="icon ghost rm" data-icon="close" aria-label="Close window"></button></div>
   <div class="metrics">${tile("ttft", "First token ms", "Time until the first token")}<button type="button" class="tog" data-m="decode" aria-pressed="false" aria-label="Speed chart"><small>Writing tok/s <em class="src"></em></small><span>-</span></button>${tile("max", "Peak tok/s", "Fastest writing speed")}${tile("prefill", "Reading tok/s", "Speed of reading the question")}${tile("tokens", "Tokens in/out", "Tokens read and written")}${tile("total", "Total s", "Time for the whole answer")}<button type="button" class="tog live" aria-pressed="false" aria-label="Live speed chart"><small>Live tok/s</small><canvas></canvas></button></div>
   <div class="eng-down error-box" role="alert" hidden><span class="down-msg"></span><span class="down-actions row"><button type="button" class="retry" data-icon="retry">Try again</button><button type="button" class="down-pick">Choose another model</button><button type="button" class="ghost down-settings">Connection settings</button></span><details class="down-details"><summary>Details</summary><code class="down-raw"></code></details></div>
-  <div class="dchart" hidden><canvas></canvas><div class="dstat">No speed numbers yet</div></div><div class="body"></div><button type="button" class="jump-latest" data-icon="down" hidden>Jump to latest</button>
+  <div class="dchart" hidden><canvas></canvas><div class="dstat">No speed numbers yet</div></div><div class="body"></div><button type="button" class="jump-latest" data-icon="down" aria-label="To the newest message" hidden></button>
   <div class="pane-foot"><button type="button" class="ghost keep" data-icon="check">Keep this one</button></div>
   <div class="pv"><div class="pv-bar"><span class="pv-t"></span><span class="pill">Changing</span><button type="button" class="ghost pv-edit" data-icon="edit">Change</button><button type="button" class="ghost pv-finish" data-icon="check" hidden>Done changing</button><button type="button" class="ghost pv-exp" data-icon="expand">Larger</button></div><div class="pv-stage"><iframe sandbox="allow-scripts allow-pointer-lock allow-modals" title="Preview"></iframe><div class="pv-empty">Nothing to preview yet. Web pages, 3D scenes and drawings appear here.</div></div></div>`;
   $(".eng", el).onchange = (e) => {
@@ -3352,11 +3352,11 @@ arenaShell.register("chats", {show: () => arenaReady.then(() => action(async () 
 const inRoom = () => arenaShell.place === "room";
 const moreMenu = ui.menu($("#moreMenuToggle"), $("#moreMenu"), {align: "end", onOpen: () => {
   const saved = arenaShell.isSavedChat(sessionId), viewer = window.arenaAccount?.role === "viewer";
-  for (const node of $$("#moreMenu [data-for]")) node.hidden = node.dataset.for !== arenaShell.place;
+  for (const node of $$("#moreMenu [data-for]")) node.hidden = !node.dataset.for.includes(arenaShell.place); ui.fill($("#moreView"), arenaShell.threadView().choices());
   $("#chatRename").disabled = viewer || !(inRoom() ? window.currentArenaRoom?.() : saved);
   $("#chatExport").disabled = !saved;
-  $("#moreCompare").hidden = inRoom() || !arenaShell.narrow.matches;
-  $("#quickTeam").hidden = inRoom() || viewer || panes.length !== 1;
+  $("#moreCompare").hidden = arenaShell.place !== "chat" || !arenaShell.narrow.matches;
+  $("#quickTeam").hidden = arenaShell.place !== "chat" || viewer || panes.length !== 1;
   $("#quickTeam").textContent = chatTeam.length >= 2 ? "Change the model team" : "Turn into a Room";
   $("#deleteChatTop").disabled = viewer || !(saved || panes.some(p => p.history.length));
   if (inRoom()) window.syncRoomMenu?.();
@@ -3370,7 +3370,7 @@ function syncCompareMenu() {
 }
 const compareMenu = ui.menu($("#compareToggle"), $("#compareMenu"), {align: "end", onOpen: () => { renderSeg(); syncCompareMenu(); }});
 $("#moreCompare").onclick = compareMenu.show;
-$("#chatTitle").onclick = $("#chatRename").onclick = arenaShell.rename;
+$("#chatTitle").onclick = arenaShell.pressTitle; $("#chatRename").onclick = arenaShell.rename;
 $("#chatExport").onclick = () => action(() => arenaShell.exportChat(sessionId));
 
 // Expert controls: speed numbers, model options and up to four windows. "easy" is the saved name of the normal view.

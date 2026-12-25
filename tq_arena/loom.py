@@ -58,6 +58,12 @@ def _text(value, field, limit=MAX_TEXT, required=False):
     return value
 
 
+def written_result(card):
+    """The work of a task without code. A task with a branch, a coding session or a container for files hands in a commit."""
+    code = card.get("branch") or card.get("coding_session") or card.get("worker_budget", {}).get("tier", 1) >= 2
+    return "" if code else (card.get("results") or "").strip()
+
+
 def transition_error(card, new):
     """Why `card` may not move to state `new` (None when it may). Only checkable rules (design App. B)."""
     old = card["state"]
@@ -78,8 +84,8 @@ def transition_error(card, new):
         return f"{old} -> {new} is not a step of the task template"
     if new == "planned" and not (card.get("plan") or "").strip():
         return "Post a plan before planned"
-    if new == "gating" and not (card.get("commit") or "").strip():
-        return "Record the commit before gating"
+    if new == "gating" and not (card.get("commit") or "").strip() and not written_result(card):
+        return "Record the commit before gating (a task without code: write the result in the field results)"
     if new == "review" and not card.get("gate_report"):
         return "Report the gate before review"
     if new == "done":
@@ -254,14 +260,24 @@ class Loom:
         from .agora import settings
         return settings({})
 
+    def with_session(self, card):
+        return card | {"coding_session": bool(self.store().control_get("loom_task_changes", card["id"]))}
+
     def transition_error(self, card, new):
-        if why := transition_error(card, new):
+        if why := transition_error(self.with_session(card), new):
             return why
         if (new == "done" and getattr(self.s, "ops", None)
                 and (self.store().ops_task_booked(card["id"]) or self.store().ops_task_claim_active(card["id"]))):
             return "Finish or cancel the machine booking and wait for the node to stop before approving"
 
+    def approval_error(self, card, actor):
+        """Nobody approves their own written result: there is no commit that somebody else could check later."""
+        if card["state"] == "review" and actor == card.get("owner") and not (card.get("commit") or "").strip():
+            return "Somebody else approves a task without a commit. It is ready for review, so you are finished"
+
     def move(self, card, new, actor):
+        if new == "done" and (why := self.approval_error(card, actor)):
+            raise LoomError(why, 409)
         if why := self.transition_error(card, new):
             raise LoomError(why, 409)
         if new == "blocked" and card["state"] != "blocked":
@@ -273,6 +289,7 @@ class Loom:
         return card
 
     def comment(self, rid, author, body, kind="agent"):
+        self.presence.dealt_with(author, rid)
         msg = self.store().append_room_message(rid, author, kind, body, mentions=re.findall(r"@([a-z0-9][a-z0-9_-]{0,39})", body))
         self.rooms.emit(rid, {"type": "message", "message": msg})
         return msg
@@ -382,6 +399,7 @@ class Loom:
             raise LoomError("workspace_id must be text")
         async with self.lock:
             self.renew(agent)
+            self.presence.call(agent["agent"])
             out = handler(self, agent, args)
         return await out if asyncio.iscoroutine(out) else out
 
@@ -461,6 +479,7 @@ def v_mark_inbox_read(loom, agent, a):
         while rows := loom.store().control_events("agent:" + agent["agent"], up, 1000):
             up = rows[-1]["seq"]
     loom.store().control_put("loom_cursor", agent["agent"], {"read": up})
+    loom.presence.dealt_with(agent["agent"])
     return {"read_up_to": up}
 
 
@@ -584,7 +603,7 @@ def v_report_gate(loom, agent, a):
 
 def v_send_task_for_review(loom, agent, a):
     card = owned(loom, agent, a)
-    if card["state"] == "building" and card.get("commit"):
+    if card["state"] == "building" and (card.get("commit") or written_result(loom.with_session(card))):
         card = loom.move(card, "gating", agent["agent"])
     return loom.move(card, "review", agent["agent"])
 
@@ -639,7 +658,7 @@ def v_release_machine(loom, agent, a):
 def v_complete_task(loom, agent, a):
     card = sync_claims(loom, owned(loom, agent, a))
     result = _text(a.get("result"), "result", required=True)
-    why = loom.transition_error(card, "done")
+    why = loom.transition_error(card, "done") or loom.approval_error(card, agent["agent"])
     if why:
         raise LoomError(why, 409)
     card["result"] = result
@@ -760,8 +779,8 @@ TOOLS = [
      {**WS, "task_id": S, "title": S, "description": S, "goal": S, "status": S, "plan": S, "commit": S, "branch": S, "results": S,
       "labels": {"type": "array", "items": S}, "gate": {"type": "object"}, "needs": {"type": "object"}, "priority": I}, ["task_id"]),
     ("report_gate", "Report the gate result of an owned task (posted to its Room).", {**WS, "task_id": S, "passed": B, "summary": S, "numbers": {"type": "object"}}, ["task_id", "passed", "summary"]),
-    ("send_task_for_review", "Move an owned task to review (needs a commit and a gate report).", {**WS, "task_id": S}, ["task_id"]),
-    ("complete_task", "Finish an owned task (needs a gate report and released machine claims).", {**WS, "task_id": S, "result": S}, ["task_id", "result"]),
+    ("send_task_for_review", "Move an owned task to review (needs a gate report, and a commit or, for a task without code, the field results).", {**WS, "task_id": S}, ["task_id"]),
+    ("complete_task", "Finish an owned task after its review (needs a gate report and released machine claims). Without a commit somebody else approves it.", {**WS, "task_id": S, "result": S}, ["task_id", "result"]),
     ("cancel_task", "Cancel a task with a reason.", {**WS, "task_id": S, "reason": S}, ["task_id", "reason"]),
     ("add_task_comment", "Post a comment in the task's Room (no model turn starts).", {**WS, "task_id": S, "body": S}, ["task_id", "body"]),
     ("list_task_comments", "The task Room's messages.", {**WS, "task_id": S, "since_seq": I}, ["task_id"]),

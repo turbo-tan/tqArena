@@ -11,7 +11,7 @@ body.easy .room-summary{display:none}
 #roomMembers span{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:3px 10px;border:1px solid var(--line);border-radius:14px;color:var(--agent-color,var(--text));font-size:var(--size-small);overflow-wrap:anywhere}
 #roomMembers .failing{border-color:var(--bad)}
 #roomMembers .failing::after{content:"could not answer";color:var(--bad)}
-.room-thread-wrap{position:relative;display:flex;min-height:0}
+.room-thread-wrap{position:relative;display:flex;flex-direction:column;min-height:0}
 #roomThread{flex:1;min-width:0;min-height:0;padding:var(--space-1);overflow:auto;overflow-anchor:none;overscroll-behavior:contain}
 #roomThread:empty::before{content:"Write a message below. Use @name to ask one person.";display:block;padding:12vh var(--space-4);color:var(--muted);text-align:center}
 #roomThread.needs-setup:empty::before{content:none}
@@ -19,7 +19,7 @@ body.easy .room-summary{display:none}
 .room-float{position:absolute;z-index:2;top:0;right:var(--space-3);display:none;gap:4px}
 body:not(.easy) .room-thread-wrap:not(:has(.room-start:not([hidden]))) .room-float{display:flex}
 .room-float button{background:var(--surface);border-color:var(--line);min-height:32px;padding:2px 10px;font-size:var(--size-small)}
-.room-jump{position:absolute;left:50%;bottom:var(--space-2);transform:translateX(-50%);background:var(--surface);border-color:var(--line);box-shadow:var(--shadow)}
+.room-jump{flex:none;align-self:flex-end;margin-top:var(--space-1)} /* a row of its own: it covers no text */
 .room-message{min-width:0;margin:0 0 var(--space-3);padding:var(--space-3) var(--space-4);border:1px solid var(--line);border-left:3px solid var(--agent-color,var(--line));border-radius:var(--radius);background:var(--surface);font-size:var(--size-text);overflow-wrap:anywhere}
 .room-message[data-kind=human]{margin-left:12%;border-color:transparent;background:var(--raised)}
 .room-message[data-kind=synth_draft]{border-style:dashed}
@@ -27,14 +27,8 @@ body:not(.easy) .room-thread-wrap:not(:has(.room-start:not([hidden]))) .room-flo
 .room-message[data-kind=synth_critic]{border-color:var(--warn)}
 .room-message-header{display:flex;flex-wrap:wrap;align-items:center;gap:2px var(--space-2);margin-bottom:var(--space-1);font-size:var(--size-control)}
 .room-message-header b{color:var(--agent-color,var(--text))}
-.room-message-header .room-copy,.room-copy[hidden]+.room-collapse{margin-left:auto}
+.room-message-header .room-copy{margin-left:auto}
 .room-message-header button.icon{color:var(--muted)}
-.room-collapse::before{transition:transform var(--fast)}.room-collapse[aria-expanded=true]::before{transform:rotate(90deg)}
-.room-message.is-collapsed .room-copy{display:none}.room-message.is-collapsed .room-collapse{margin-left:auto}
-.room-preview{display:none;flex:1;min-width:0;overflow:hidden;color:var(--muted);font-size:var(--size-small);text-overflow:ellipsis;white-space:nowrap}
-.room-message.is-collapsed>:not(.room-message-header){display:none}
-.room-message.is-collapsed .room-preview{display:block}
-.room-message.is-collapsed .room-message-header{flex-wrap:nowrap;margin:0}
 .room-body{min-width:0}
 .room-body:not(.md),.room-reasoning{white-space:pre-wrap}
 .room-message>small{display:block;margin-top:var(--space-2);color:var(--muted);font-size:var(--size-small)}
@@ -54,7 +48,6 @@ body:not(.easy) .room-thread-wrap:not(:has(.room-start:not([hidden]))) .room-flo
 .synth-badge:is(.chair,.final){border-color:var(--accent);color:var(--accent)}.synth-badge.critic{border-color:var(--warn);color:var(--warn)}
 .room-diff{margin-top:var(--space-2);padding:6px 10px;border:1px solid var(--line);border-radius:var(--radius)}
 .crew-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-bottom:var(--space-2);padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
-.room-thread-wrap:has(.crew-bar:not([hidden])){flex-direction:column}
 .crew-bar-text{display:grid;flex:1 1 200px;gap:4px;min-width:0}
 .crew-bar :is(.crew-bar-tasks,.crew-bar-actions){display:flex;flex-wrap:wrap;gap:6px}
 
@@ -114,7 +107,7 @@ body:not(.easy) #roomView{max-width:none}
   #roomView{padding:0 var(--space-2) var(--space-2)}
   .room-bar{display:none} /* one line at the top: the people are in the Room menu */
   #roomView{grid-template-rows:minmax(0,1fr);grid-auto-rows:auto;gap:var(--space-1);padding-top:var(--space-1)}
-  #roomAgentsLine{flex-wrap:nowrap;gap:0 12px;padding:0 var(--space-2);overflow:hidden;white-space:nowrap}
+  #roomAgentsLine{gap:0 12px;padding:0 var(--space-2)}
   #roomAgentsLine .calm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #roomComposer{grid-template-columns:auto minmax(0,1fr) auto;align-items:end;gap:0 4px;padding:5px;border-radius:28px}
   #roomComposer>.row{display:contents}
@@ -127,7 +120,7 @@ body:not(.easy) #roomView{max-width:none}
   #roomComposer.open #roomStatus{display:block;grid-column:2;grid-row:9;align-self:center}
   .room-message{padding:var(--space-3)}
   .room-message[data-kind=human]{width:fit-content;max-width:86%;margin-left:auto;border-radius:22px}
-  .room-message[data-kind=human]:not(.is-collapsed)>.room-message-header{display:none} /* on the right and in its colour: yours */
+  .room-message[data-kind=human]>.room-message-header{display:none} /* on the right and in its colour: yours */
   .room-sheet-backdrop{display:block}
   #roomView:has(#roomSetup:not([hidden])){margin-right:0}
   .room-sheet{inset:0;width:100%;border:0;border-radius:0}

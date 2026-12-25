@@ -43,11 +43,34 @@ def same_site(origin, host, scheme='http'):
     return parts.scheme in ('https', scheme) and parts.netloc.lower() == (host or '').lower()
 
 
+def until_closed(send):
+    """A send for one WebSocket that stands the end of it. The browser can leave (a phone goes to sleep) while an event is on its
+    way, and the server then raises RuntimeError. OSError is what the WebSocket class turns into WebSocketDisconnect, which every
+    route handles. A second close is simply dropped."""
+    closed = False
+
+    async def guarded(message):
+        nonlocal closed
+        if not closed:
+            closed = message['type'] == 'websocket.close'
+            try:
+                return await send(message)
+            except RuntimeError as exc:
+                if 'websocket.close' not in str(exc) or 'after sending' not in str(exc):
+                    raise
+                closed = True
+        if message['type'] != 'websocket.close':
+            raise OSError('The WebSocket is closed')
+    return guarded
+
+
 class WebSocketAccess:
     def __init__(self, app, vault):
         self.app, self.vault = app, vault
 
     async def __call__(self, scope, receive, send):
+        if scope['type'] == 'websocket':
+            send = until_closed(send)
         if scope['type'] == 'websocket' and scope.get('path') == '/api/connectors/ws':
             await self.app(scope, receive, send)
             return

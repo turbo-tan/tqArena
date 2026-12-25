@@ -59,7 +59,7 @@ def tiny_docx(paragraphs):
     ({'kind': 'openai', 'base_url': 'http://172.16.0.9/v1'}, True),
     ({'kind': 'openai', 'base_url': 'http://172.31.255.1/v1'}, True),
     ({'kind': 'openai', 'base_url': 'http://192.168.50.4:8080/v1'}, True),
-    ({'kind': 'openai', 'base_url': 'http://gx10.local:8000/v1'}, True),
+    ({'kind': 'openai', 'base_url': 'http://box.local:8000/v1'}, True),
     ({'kind': 'openai', 'base_url': 'http://engine.test/v1'}, True),
     ({'kind': 'test', 'base_url': 'mock'}, True),
     ({'kind': 'openai', 'base_url': 'http://172.32.0.1/v1'}, False),

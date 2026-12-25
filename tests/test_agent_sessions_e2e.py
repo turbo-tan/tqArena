@@ -1,4 +1,4 @@
-"""Old sessions in the browser: from the project folder to a chat that goes on with one."""
+"""Session history in the browser: from the project folder to a chat that goes on with one."""
 import pytest
 from playwright.sync_api import expect
 
@@ -23,7 +23,7 @@ def project(browser, tmp_path, monkeypatch):
 def test_find_read_and_continue_an_old_session(page, engine, project):
     expect(page.locator('#projectFolder')).to_be_hidden()
     choose_folder(page, project, 'edit')
-    folder_menu(page, 'Old sessions')
+    folder_menu(page, 'Session history')
     box = page.locator('#oldSessions')
     expect(box.locator('.session-row')).to_have_count(30)
     box.get_by_role('button', name='Show older (4 more)').click()
@@ -38,7 +38,7 @@ def test_find_read_and_continue_an_old_session(page, engine, project):
     box.get_by_role('button', name='All sessions').click()
     expect(box.get_by_role('searchbox')).to_have_value('task 17')
     box.locator('.session-row').click()
-    box.get_by_role('button', name='Continue here').click()
+    box.get_by_role('button', name='Restore session').click()
     expect(box).to_have_count(0)
     expect(page.locator('.msg')).to_have_count(2)
     expect(page.locator('#projectFolder')).to_contain_text('project (read only)')
@@ -51,9 +51,12 @@ def test_find_read_and_continue_an_old_session(page, engine, project):
 def test_the_dialog_fits_the_screen(page, project, width):
     choose_folder(page, project, 'readonly')
     page.set_viewport_size({'width': width, 'height': 844})
-    folder_menu(page, 'Old sessions')
+    folder_menu(page, 'Session history')
     page.locator('#oldSessions .session-row').first.click()
     page.locator('#oldSessions article').first.wait_for()
+    dialog = page.get_by_role('dialog', name='Session history')
+    expect(dialog.get_by_role('button', name='Restore session')).to_be_in_viewport()
+    expect(dialog).to_contain_text('Restore session starts a new chat with the first request and the end of this session.')
     box = page.locator('#oldSessions').bounding_box()
     assert box['x'] >= 0 and box['x'] + box['width'] <= width
     assert page.evaluate("(d => d.scrollWidth - d.clientWidth)(document.querySelector('#oldSessions'))") <= 0
@@ -64,7 +67,7 @@ def test_a_slow_disk_shows_that_it_is_working(page, project):
     page.on('pageerror', lambda error: broken.append(str(error)))
     choose_folder(page, project, 'readonly')
     page.route('**/api/agent-sessions?*', lambda route: (page.wait_for_timeout(900), route.continue_()))
-    folder_menu(page, 'Old sessions')
+    folder_menu(page, 'Session history')
     expect(page.locator('#oldSessions .skeleton')).to_be_visible()
     expect(page.locator('#oldSessions .session-row')).to_have_count(30)
     expect(page.locator('#oldSessions .skeleton')).to_have_count(0)
@@ -79,6 +82,7 @@ def test_the_folder_dialog_offers_the_newest_sessions(page, project):
     expect(page.locator('#wsSessions')).to_be_hidden()
     page.locator('#wsPathInput').fill(str(project))
     expect(picker.locator('.session-row')).to_have_count(3)
+    expect(picker.locator('#wsSessions [data-icon=history]')).to_have_text('Session history of this folder')
     title = picker.locator('.session-row b').first.inner_text()
     picker.locator('.session-row').first.click()
     expect(picker).to_be_hidden()

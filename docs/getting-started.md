@@ -40,6 +40,22 @@ No server yet? **How do I start one?** shows the command. When the server is rea
   `localhost:8086`.
 - **It does not connect:** check that the server runs and that the computer with tqArena can reach it.
 
+### What needs a sign-in
+
+tqArena starts without a login and then answers only on this computer. You need a login of tqArena, a name and a password that you
+choose yourself, for:
+
+| You want to | Why |
+|---|---|
+| Use an online service with an API key | The key is stored encrypted with your password |
+| Open tqArena on another device, or run it in Docker | Others in the network must not read your chats |
+| Let coding tools use your models | They get keys that you can take back |
+| Run scheduled prompts, or book machines for tasks | They work while you are away |
+| Make accounts for other people | Each person has private chats |
+
+Chats, Compare, Rooms, notebooks, documents, web search and tasks with local models need no login. Some parts use a login that you
+already have in another program: ChatGPT / Codex, Claude (app on this computer), and pull requests with `gh`. tqArena never sees it.
+
 ### Online services
 
 OpenAI, Claude, Gemini, OpenRouter, DeepSeek and Groq need an API key, and they can cost money. The address is filled in for you.
@@ -124,6 +140,7 @@ The command ends with an error when no matching model is ready.
 On Linux and macOS, tqArena also finds a tqLLM server that describes itself in
 `~/.local/state/tqllm/servers/<port>.json`. The file must be private. tqArena checks the process, address, port, context length and model list. If the server runs with a shorter
 context than you asked for, it must say that this is allowed. This was tested with a test file; other servers are found by port.
+
 ## Check and repair
 
 `uv run tqarena doctor` looks at everything and changes nothing: does tqArena answer, is there room for its data, do the

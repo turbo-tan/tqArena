@@ -5,10 +5,13 @@ import sys
 import threading
 import time
 import urllib.request
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
 from tq_arena.listen import setup
+from tq_arena.presence import Presence
 from test_loom import agent, ok
 
 
@@ -32,9 +35,9 @@ def test_the_states_of_one_message(arena):
     assert state() == []
     assert arena.post(f'/api/rooms/{room}/comment', {'content': 'Are you there?'}).status_code == 201
     first = state()[0]
-    assert (first['agent'], first['state'], first['listening']) == ('hearer', 'waiting', False)
+    assert (first['agent'], first['state'], first['status']) == ('hearer', 'waiting', 'never')
     assert len(wait_call(arena, key, 5)['events']) == 1
-    assert (state()[0]['state'], state()[0]['listening']) == ('answering', True)
+    assert (state()[0]['state'], state()[0]['status']) == ('answering', 'working')
     say(arena, key, 'send_message', {'body': 'I hear you'})
     now = ok(arena.get(f'/api/loom/presence/{room}'))
     assert now['agents'][0]['state'] == 'answered' and now['last_seq'] == 2
@@ -44,13 +47,50 @@ def test_an_open_wait_call_is_listening(arena):
     key = agent(arena, 'waiter')['key']
 
     def listening():
-        return {a['agent']: a['listening'] for a in ok(arena.get('/api/loom/presence'))['agents']}['waiter']
+        return {a['agent']: a['status'] == 'listening' for a in ok(arena.get('/api/loom/presence'))['agents']}['waiter']
     assert listening() is False
     call = threading.Thread(target=wait_call, args=(arena, key, 3))
     call.start()
     time.sleep(1)
     assert listening() is True
     call.join()
+
+
+def test_one_rule_for_who_is_there():
+    """A listener that ends with the first event leaves its agent working, then away; never "not connected" minutes after it was seen."""
+    records, now = {}, [1000.0]
+    store = SimpleNamespace(control_get=lambda *key: records.get(key), control_put=lambda space, key, body: records.__setitem__((space, key), body))
+    here, me = Presence(lambda: store), {'agent': 'maple', 'runtime': 'rest', 'last_seen': None}
+    with patch('tq_arena.presence.time.time', lambda: now[0]):
+        assert here.status(me) == 'never'
+        me['last_seen'] = now[0]
+        with here.waiting('maple'):
+            assert here.status(me) == 'listening'
+            here.handed_out('maple', [{'type': 'mention', 'task_id': 'r1', 'seq': 4}])
+        now[0] += 400  # its listener has ended, no answer yet
+        assert here.status(me) == 'working'
+        here.dealt_with('maple', 'other')
+        assert here.status(me) == 'working'
+        here.dealt_with('maple', 'r1')
+        assert here.status(me) == 'away'  # nobody waits, nothing is open: no made-up listener
+        here.call('maple')
+        assert here.status(me) == 'working'
+        now[0] += 301
+        assert here.status(me) == 'away' and here.last_seen(me) == now[0] - 301
+        here.handed_out('maple', [{'type': 'dm', 'task_id': 'r1', 'seq': 5}])
+        now[0] += 601  # a message that was never answered does not count for ever
+        assert here.status(me) == 'away'
+        here.handed_out('maple', [{'type': 'dm', 'task_id': 'r1', 'seq': 6}])
+        here.dealt_with('maple')  # it marked its inbox as read
+        assert here.status(me) == 'away'
+
+
+def test_a_call_of_an_agent_shows_at_once(arena):
+    key = agent(arena, 'busy')['key']
+    status = lambda: ok(arena.get('/api/loom/presence'))['agents'][0]['status']
+    assert status() == 'never'
+    say(arena, key, 'list_tasks', {})
+    assert status() == 'working'
 
 
 @pytest.mark.parametrize('app, file', [('claude_code', '.claude/settings.json'), ('codex', '.codex/hooks.json')])

@@ -129,6 +129,8 @@ def test_room_codex_profile_omits_unsupported_controls(page, arena):
     page.locator('#openProfilePage').click()
     page.locator('#rpName').fill('Codex reviewer')
     expect(page.locator('#rpThink')).to_be_hidden()
+    # A setting that is not sent is not left out without a word
+    expect(page.locator('#rpNoThink')).to_contain_text('does not say that thinking can be switched')
     expect(page.locator('#rpBudget')).to_be_hidden()
     page.locator('#rpSave').click()
     expect(page.locator('#roomPeople')).to_contain_text('Codex reviewer')

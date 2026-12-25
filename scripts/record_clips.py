@@ -87,9 +87,16 @@ class Demo:
         self.old_sessions(self.base / 'home')
         env = {**os.environ, 'PYTHONPATH': str(ROOT), 'PYTHONDONTWRITEBYTECODE': '1', 'HOME': str(self.base / 'home'),
                'TQ_ARENA_DATA_DIR': str(self.base / 'data'), 'TQ_ARENA_WORKSPACES': str(self.garden)}
+        # The clip of a tool server shows the path of the program, so tqArena runs from a folder without anybody's name in it.
+        self.app = Path(tempfile.gettempdir()) / 'tqArena'
+        self.app.mkdir()  # an existing folder of that name is somebody else's
+        for name in ('tq_arena', 'static', 'plugins', 'demo'):
+            shutil.copytree(ROOT / name, self.app / name)
+        (self.app / '.venv').symlink_to(sys.prefix)
+        env['PYTHONPATH'] = str(self.app)
         self.log = open(self.base / 'server.log', 'w')
-        self.process = subprocess.Popen([sys.executable, '-m', 'tq_arena.server', '--port', self.url.rsplit(':', 1)[1]],
-                                        cwd=ROOT, env=env, stdout=self.log, stderr=subprocess.STDOUT)
+        self.process = subprocess.Popen([str(self.app / '.venv/bin/python'), '-m', 'tq_arena.server', '--port', self.url.rsplit(':', 1)[1]],
+                                        cwd=self.app, env=env, stdout=self.log, stderr=subprocess.STDOUT)
         self.http = httpx.Client(base_url=self.url, headers={'Origin': self.url}, timeout=20, trust_env=False)
         for _ in range(60):
             try:
@@ -142,19 +149,22 @@ class Demo:
         self.log.close()
         shutil.rmtree(self.garden)
         shutil.rmtree(self.base)
+        (self.app / '.venv').unlink()
+        shutil.rmtree(self.app)
 
 
 class Recorder:
     """One clip: the pictures of the page, where the mouse was, and which parts are shortened."""
 
-    def __init__(self, page):
+    def __init__(self, page, size=SIZE):
+        self.size = size
         self.page, self.frames, self.mouse, self.clicks, self.cuts = page, [], [], [], []
-        self.at = (SIZE[0] * .62, SIZE[1] * .55)
+        self.at = (size[0] * .62, size[1] * .55)
         self.poster = None
 
     def start(self):
         self.page.mouse.move(*self.at)
-        self.page.screencast.start(on_frame=self._frame, quality=95, size={'width': SIZE[0], 'height': SIZE[1]})
+        self.page.screencast.start(on_frame=self._frame, quality=95, size={'width': self.size[0], 'height': self.size[1]})
         self.page.wait_for_timeout(300)
         self.begin = time.time()
         self.mouse.append((self.begin, *self.at))
@@ -263,7 +273,7 @@ class Recorder:
     def save(self, name, folder):
         timeline = self.timeline()
         video = folder / f'{name}.mp4'
-        command = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{SIZE[0]}x{SIZE[1]}', '-r', str(FPS), '-i', '-',
+        command = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{self.size[0]}x{self.size[1]}', '-r', str(FPS), '-i', '-',
                    '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(video)]
         encoder = subprocess.Popen(command, stdin=subprocess.PIPE)
         for moment, faster in timeline:
@@ -272,7 +282,7 @@ class Recorder:
         if encoder.wait():
             raise SystemExit('ffmpeg could not write ' + str(video))
         preview = folder / f'{name}.webp'
-        for width, rate, quality in ((800, 10, 70), (720, 8, 60), (640, 6, 50)):
+        for width, rate, quality in ((min(800, self.size[0]), 10, 70), (min(720, self.size[0]), 8, 60), (min(640, self.size[0]), 6, 50)):
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(video), '-vf', f'fps={rate},scale={width}:-2:flags=lanczos', '-c:v', 'libwebp_anim',
                             '-quality', str(quality), '-compression_level', '6', '-loop', '0', '-an', str(preview)], check=True)
             if preview.stat().st_size < MAX_PREVIEW:
@@ -308,7 +318,8 @@ def ring(image, x, y, part):
 def caption(image, text):
     font = ImageFont.load_default(15)
     width = round(font.getlength(text)) + 28
-    left, top = (264 - width) // 2, 600  # the empty part of the sidebar, so that nothing is covered
+    # The empty part of the sidebar, so that nothing is covered. A phone has none: below the line at the top.
+    left, top = ((264 - width) // 2, 600) if image.width > 800 else ((image.width - width) // 2, 62)
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((left, top, left + width, top + 30), 15, fill=(26, 31, 41))
     draw.text((left + 14, top + 15), text, font=font, fill=(255, 255, 255), anchor='lm')
@@ -360,7 +371,7 @@ def old_sessions(page, rec, demo):
     rec.point(box.locator('article.assistant'), dx=.6)
     rec.still()
     rec.rest(3)
-    rec.click(box.get_by_role('button', name='Continue here'))
+    rec.click(box.get_by_role('button', name='Restore session'))
     expect(box).to_have_count(0)
     rec.rest(1)
     rec.type(page.locator('#prompt'), 'Who could water at the weekend? Look in helpers.md and answer in two sentences.')
@@ -492,7 +503,211 @@ def notebook(page, rec, demo):
     rec.rest(4)
 
 
-CLIPS = {'chat-with-a-folder': chat, 'old-sessions': old_sessions, 'compare': compare, 'smart-compare': smart_compare, 'room': room, '3d-scene': scene, 'notebook': notebook}
+def new_chat(page, demo):
+    page.goto(demo.url)
+    expect(page.locator('#toolMenuToggle')).to_be_enabled()
+
+
+def first_start(page, rec, demo):
+    """A tqArena that knows no model yet. The settings of the other clips come back at the end."""
+    config = demo.http.get('/api/config').json()
+    demo.send('PUT', '/api/config', {**config, 'engines': []})
+    page.goto(demo.url)
+    card = page.locator('.onboarding')
+    expect(card.get_by_role('button', name='Enter an address')).to_be_visible(timeout=30_000)
+    rec.start()
+    rec.rest(1)
+    found = card.locator('.ob-found button.pri')  # a server at a usual address, else the address is typed
+    if found.count():
+        rec.click(found.first)
+    else:
+        rec.click(card.get_by_role('button', name='Enter an address'))
+        rec.type(card.locator('.ob-url'), demo.options.engine)
+        rec.click(card.locator('.ob-connect'))
+        expect(card.get_by_role('button', name='Start chatting')).to_be_visible(timeout=30_000)
+        rec.rest(1)
+        rec.click(card.get_by_role('button', name='Start chatting'))
+    expect(card).to_have_count(0)
+    rec.rest(.6)
+    rec.type(page.locator('#prompt'), 'Give me three ideas for a quick lunch with eggs. One line each.')
+    rec.send(page.locator('#send'), page.locator('#main'))
+    with rec.shortened(4):
+        answered(page, 1)
+    rec.still()
+    rec.rest(3)
+    demo.send('PUT', '/api/config', {**demo.http.get('/api/config').json(), 'engines': config['engines']})
+
+
+def switch_on(page, rec, *names):
+    """Tools of this chat: the menu closes after each choice."""
+    for name in names:
+        rec.click(page.locator('#toolMenuToggle'))
+        rec.rest(.6)
+        rec.click(page.locator('#toolMenu').get_by_role('menuitemcheckbox', name=name), dx=.3)
+        page.keyboard.press('Escape')
+        rec.rest(.3)
+
+
+def web_search(page, rec, demo):
+    new_chat(page, demo)
+    rec.start()
+    rec.rest(.5)
+    switch_on(page, rec, 'Web search')
+    rec.type(page.locator('#prompt'), 'Search the web: when is the next total solar eclipse that can be seen from Spain? Answer in two plain sentences.')
+    rec.send(page.locator('#send'), page.locator('#main'))
+    with rec.shortened(5):
+        answered(page, 1)
+    rec.rest(1.5)
+    rec.click(page.locator('.searches summary').first, dx=.2)
+    rec.still()
+    rec.rest(3.5)
+
+
+def documents(page, rec, demo):
+    new_chat(page, demo)
+    rec.start()
+    rec.rest(.5)
+    rec.click(page.locator('#toolMenuToggle'))
+    rec.rest(.6)
+    with page.expect_file_chooser() as chooser:
+        rec.click(page.locator('#toolMenu .attach-doc'), dx=.3)
+    chooser.value.set_files(ROOT / 'demo' / '03-knowledge' / 'documents' / 'product.md')
+    with rec.shortened(2):
+        expect(page.locator('#docChips .attachment .doc-state')).to_have_text('Ready', timeout=WAIT)
+    rec.type(page.locator('#prompt'), 'How long is the warranty of the battery, and what does a new battery cost?')
+    rec.send(page.locator('#send'), page.locator('#main'))
+    with rec.shortened(4):
+        answered(page, 1)
+    rec.rest(2)
+    rec.click(page.locator('.msg.asst .doc-cite').first)
+    expect(page.locator('#passageDialog')).to_be_visible()
+    rec.still()
+    rec.rest(3.5)
+
+
+def tool_server(page, rec, demo):
+    page.goto(demo.url + '/?view=addins')
+    expect(page.locator('#mcpNone')).to_be_visible()
+    page.locator('#mcpAdd').scroll_into_view_if_needed()
+    rec.start()
+    rec.rest(.6)
+    rec.click(page.locator('#mcpAdd'))
+    rec.rest(.7)
+    rec.click(page.get_by_role('menuitem', name='text tools'), dx=.3)
+    box = page.get_by_role('dialog')
+    rec.rest(1.5)
+    rec.click(box.get_by_label('I trust this program'))
+    rec.click(box.get_by_role('button', name='Start and add'))
+    card = page.locator('#mcpList article').first
+    with rec.shortened(1.5):
+        expect(card.locator('.status')).to_have_text('Ready', timeout=30_000)
+    rec.rest(1.2)
+    name = card.get_attribute('aria-label')
+    rec.click(page.locator('#sidebarNew'))
+    switch_on(page, rec, name)
+    rec.type(page.locator('#prompt'), 'Use your tool to count the words in: Tomatoes and peppers move outside after the twelfth of May.')
+    rec.send(page.locator('#send'), page.locator('#main'))
+    with rec.shortened(3):
+        answered(page, 1)
+    rec.click(page.locator('.msg.asst .toolc summary').first, dx=.2)
+    rec.still()
+    rec.rest(3.5)
+
+
+def task(page, rec, demo):
+    # Not every server says that thinking can be switched off, so the settings of the connection do.
+    config = demo.http.get('/api/config').json()
+    config['engines'][0]['capabilities'] = {'thinking': True}
+    demo.send('PUT', '/api/config', config)
+    profile = demo.send('POST', '/api/profiles', {'engine': 'local', 'model': demo.options.model, 'name': 'Page maker', 'params': {'thinking': False}})
+    demo.send('POST', '/api/loom/agents', {'name': 'maker', 'runtime': 'model', 'profile_id': profile['id']})
+    page.goto(demo.url + '/?view=tasks')
+    frame = page.frame_locator('#loomFrame')
+    expect(frame.get_by_role('button', name='New task')).to_be_visible()
+    rec.start()
+    rec.rest(.8)
+    rec.click(frame.get_by_role('button', name='New task'))
+    rec.type(frame.get_by_label('Title'), 'Egg timer')
+    rec.type(frame.get_by_label('Goal'), 'One small web page with buttons for soft, medium and hard eggs, and a countdown. At most 50 lines.')
+    rec.choose(frame.locator('#ntOwner'), label='@maker')
+    rec.click(frame.get_by_text('Built-in worker limits'), dx=.2)
+    tokens = frame.locator('#ntTokens')
+    rec.click(tokens)
+    tokens.fill('4096')
+    rec.rest(.4)
+    rec.click(frame.get_by_role('button', name='Create task'))
+    expect(frame.get_by_role('heading', name='Egg timer')).to_be_visible()
+    rec.rest(1)
+    with rec.shortened(6):
+        expect(frame.get_by_role('button', name='Approve')).to_be_visible(timeout=WAIT + 30_000)
+    rec.rest(1.5)
+    rec.click(frame.get_by_role('button', name='Preview').last)
+    rec.rest(1.5)
+    rec.click(page.frame_locator('#mFrame').get_by_role('button').first)
+    rec.still()
+    rec.rest(2.5)
+    rec.click(page.locator('#mClose'))
+    rec.click(frame.get_by_role('button', name='Approve'))
+    rec.rest(1.2)
+    rec.click(frame.get_by_role('button', name='All tasks'))
+    rec.rest(2)
+
+
+def discussion(demo, title, said=()):
+    """A Room with the two people of the Room clip."""
+    made = demo.send('POST', '/api/rooms', {'settings': {'speakers': 1, 'reply_limit': 0}})
+    demo.send('PATCH', f"/api/rooms/{made['id']}", {'title': title})
+    for name, role, system in (('Planner', 'makes the plan', 'Answer with at most three short bullet points.'),
+                               ('Critic', 'looks for problems', 'Name one problem and one better idea, in at most three short sentences.')):
+        profile = demo.send('POST', '/api/profiles', {'engine': 'local', 'model': demo.options.model, 'name': f'{name}, {title}', 'params': {'system': system}})
+        demo.send('POST', f"/api/rooms/{made['id']}/participants", {'slug': name.lower(), 'profile_id': profile['id'], 'role': role})
+    return made['id']
+
+
+def pinned_room(page, rec, demo):
+    for title in ('Team', 'Summer party', 'Rainy Saturday', 'New bicycle'):
+        discussion(demo, title)
+    page.goto(demo.url + '/?view=room')
+    rows = page.locator('#sidebarChats .side-row')
+    expect(rows).to_have_count(4)
+    rec.start()
+    rec.rest(1)
+    rec.click(page.get_by_role('button', name='Menu for Team'))
+    rec.rest(.7)
+    rec.click(page.get_by_role('menuitem', name='Pin to top'), dx=.3)
+    expect(rows.first).to_contain_text('Team')
+    rec.rest(1)
+    rec.click(rows.first, dx=.3)
+    rec.type(page.locator('#roomPrompt'), '@planner What should this team do first on a Monday?')
+    rec.send(page.locator('#roomSend'), page.locator('#main'))
+    with rec.shortened(3):
+        expect(page.locator('.room-message[data-kind=model]')).to_have_count(1, timeout=WAIT)
+        expect(page.locator('#roomStatus')).to_have_text('Ready', timeout=WAIT)
+    rec.still()
+    rec.rest(3)
+
+
+def phone(page, rec, demo):
+    made = discussion(demo, 'Weekend')
+    page.goto(f'{demo.url}/?room={made}')
+    expect(page.locator('#roomPrompt')).to_be_visible()
+    replies = page.locator('.room-message[data-kind=model]')
+    rec.start()
+    rec.rest(.8)
+    for count, text in enumerate(('@planner What can we do on Sunday with two kids and little money?', '@critic Is that a good plan?'), 1):
+        rec.type(page.locator('#roomPrompt'), text)
+        rec.click(page.locator('#roomSend'))
+        with rec.shortened(3):
+            expect(replies).to_have_count(count, timeout=WAIT)
+            expect(page.locator('#roomStatus')).to_have_text('Ready', timeout=WAIT)
+        rec.rest(2)
+    rec.still()
+    rec.rest(2)
+
+
+PHONE = (390, 844)
+CLIPS = {'chat-with-a-folder': chat, 'old-sessions': old_sessions, 'compare': compare, 'smart-compare': smart_compare, 'room': room, '3d-scene': scene, 'notebook': notebook,
+         'first-start': first_start, 'task': task, 'web-search': web_search, 'documents': documents, 'tool-server': tool_server, 'pinned-room': pinned_room, 'phone': phone}
 
 
 def main():
@@ -504,6 +719,7 @@ def main():
     options.add_argument('--second', default='', help='address of a second model server, for the clip with two windows')
     options.add_argument('--second-name', default='Second model')
     options.add_argument('--second-model', default='')
+    options.add_argument('--software', action='store_true', help='draw without the graphics card')
     options.add_argument('--only', nargs='+', choices=CLIPS, default=list(CLIPS))
     options.add_argument('--out', type=Path, default=ROOT / 'docs' / 'clips')
     options = options.parse_args()
@@ -511,16 +727,17 @@ def main():
     demo = Demo(options)
     try:
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(args=['--enable-gpu', '--use-angle=gl-egl', '--ignore-gpu-blocklist'])
+            browser = playwright.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] if options.software else ['--enable-gpu', '--use-angle=gl-egl', '--ignore-gpu-blocklist'])
             for name in options.only:
-                context = browser.new_context(viewport={'width': SIZE[0], 'height': SIZE[1]}, color_scheme='light', locale='en-GB')
+                size = PHONE if name == 'phone' else SIZE
+                context = browser.new_context(viewport={'width': size[0], 'height': size[1]}, is_mobile=name == 'phone', has_touch=name == 'phone', color_scheme='light', locale='en-GB')
                 context.add_init_script("""if (top === window && !localStorage['tqa.ui.v2']) {
-                    localStorage['tqa.extras'] = '["blind"]';
+                    localStorage['tqa.extras'] = '["blind","tasks"]';
                     localStorage['tqa.ui.v2'] = JSON.stringify({themeVersion: 1, theme: 'light'});
                 }""")
                 page, problems = context.new_page(), []
                 page.on('pageerror', lambda error: problems.append(str(error)))
-                recorder = Recorder(page)
+                recorder = Recorder(page, size)
                 CLIPS[name](page, recorder, demo)
                 recorder.stop()
                 context.close()

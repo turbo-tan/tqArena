@@ -1,18 +1,7 @@
 /* Under a chat or task: does the agent hear you, has it got your message, is it answering? New messages appear while you type. */
 window.arenaPresence = (() => {
   const {el} = ui;
-  const minutes = t => {
-    const m = Math.round((Date.now() / 1000 - t) / 60);
-    return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
-  };
-  function words(a) {
-    const name = "@" + a.agent, seen = a.last_seen ? `, last seen ${minutes(a.last_seen)}` : "";
-    if (a.state === "answering") return ["run", `${name} is answering`];
-    if (a.state === "received") return ["", `${name} got your message ${minutes(a.since)}, no answer yet`];
-    if (a.state === "waiting") return a.listening ? ["ok", `Sending to ${name}`] : ["", `${name} is not connected now${seen}. Your message waits in its inbox.`];
-    return a.listening ? ["ok", `${name} is listening`] : ["", `${name} is not connected now${seen}`];
-  }
-  const dot = look => el("span", {class: `dot ${look}`, "aria-hidden": "true"});
+  const {dot} = agentStatus;
 
   const known = {};  // room -> the last rows, so a redrawn page starts with them
 
@@ -20,16 +9,17 @@ window.arenaPresence = (() => {
   function line(room, lastSeq, redraw) {
     const node = el("div", {class: "presence small mute", role: "status"});
     let shown = "";
-    const draw = rows => node.replaceChildren(...rows.map(([look, words]) => el("span", {class: "row"}, dot(look), words)));
+    const draw = rows => node.replaceChildren(...rows.map(([look, ...words]) => el("span", {class: "row"}, dot(look), words.join(""))));
     if (known[room]) draw(known[room]);
     async function look() {
       try {
         const now = await api("GET", `/api/loom/presence/${room}`);
-        const rows = now.agents.map(words), text = JSON.stringify(rows);
+        const rows = now.agents.map(agentStatus.line), text = JSON.stringify(rows);
         if (text !== shown) {
           shown = text;
           draw(known[room] = rows);
         }
+        arenaSwitcher.seen(room, lastSeq);
         if (now.last_seq > lastSeq) {
           lastSeq = now.last_seq;
           redraw((await api("GET", `/api/rooms/${room}`)).messages);
@@ -41,12 +31,30 @@ window.arenaPresence = (() => {
     return node;
   }
 
-  /* The messages of a room with that line below them. */
-  function thread(room, rid, message) {
-    const said = messages => messages.filter(m => m.content), list = el("div", {class: "messages"});
-    const draw = messages => list.replaceChildren(...said(messages).map(message));
+  /* The messages of a room with that line below them. The page is redrawn every few seconds: the list and its messages stay.
+     message(m): the node of one message. colourOf(name): of an agent. events: from changes(). */
+  const drawn = {};
+  // What happened to a task, from the history of its card (tq_arena/loom.py). Comments and results are messages already.
+  const changes = (history = []) => history.flatMap(({t, by, note}) => {
+    const state = arenaSwitcher.STATE[/^\w+ -> (\w+)$/.exec(note)?.[1]], given = /^(?:assigned|dispatched) to (@\S+)$/.exec(note)?.[1];
+    const text = state || (given ? "Given to " + given : {claimed: "Taken", released: "Given back"}[note]);
+    return text ? [{id: `${t}:${note}`, at: t, name: by === "human" ? "You" : "@" + by, text: text + ", " + (by === "human" ? "by you" : "@" + by)}] : [];
+  });
+  function thread(room, rid, {message, colourOf, events}) {
+    const said = messages => messages.filter(m => m.content);
+    let now = drawn[rid];
+    if (!now?.list.isConnected) {
+      const list = el("div", {class: "messages"});
+      now = drawn[rid] = {list, nodes: new Map(), view: arenaThread.attach(list, {readTo: arenaSwitcher.readTo(rid)})};
+    }
+    const keep = (id, make) => { if (!now.nodes.has(id)) now.nodes.set(id, make()); return now.nodes.get(id); };
+    const draw = messages => now.view.draw([...said(messages).map(m => ({id: m.id, seq: m.seq, at: m.created, text: m.content, mine: m.author === "human",
+      change: ["gate", "result"].includes(m.kind), name: m.author === "human" ? "You" : "@" + m.author, colour: m.author === "human" ? "var(--text)" : colourOf(m.author), node: keep(m.id, () => message(m))})),
+      ...events.map(item => ({...item, step: true, change: true, node: keep(item.id, () => el("div", {class: "tv-event"}, el("span", {}, item.text), el("time", {}, arenaThread.time(item.at))))}))]
+      .sort((a, b) => a.at - b.at));
     draw(room.messages);
-    return [list, line(rid, Math.max(0, ...said(room.messages).map(m => m.seq)), draw)];
+    const end = line(rid, Math.max(0, ...said(room.messages).map(m => m.seq)), draw);
+    return [now.list, arenaThread.down(now.view, end), end];
   }
 
   /* Last step of the setup: a real message to the agent, and its answer. */
@@ -66,16 +74,17 @@ window.arenaPresence = (() => {
     return node;
   }
 
-  /* Dots in the list of agents: green is listening. */
+  /* Dots in the list of agents. */
   async function mark(list) {  // every 4 s as long as the list is on the page, also while the person types
     const {agents} = await api("GET", "/api/loom/presence");
     for (const a of agents) {
       const at = list.querySelector(`[data-agent="${CSS.escape(a.agent)}"] .dot`);
       if (!at) continue;
-      at.classList.toggle("ok", a.listening);
-      at.parentElement.title = a.listening ? "Listening now" : a.last_seen ? `Not connected now, last seen ${minutes(a.last_seen)}` : "Never connected";
+      const [look, words] = agentStatus.now(a);
+      at.className = ("dot " + look).trim();
+      at.parentElement.title = words;
     }
     setTimeout(() => list.isConnected && mark(list).catch(() => {}), 4000);
   }
-  return {thread, check, mark, dot};
+  return {thread, changes, check, mark, dot};
 })();

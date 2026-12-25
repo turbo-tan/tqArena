@@ -12,28 +12,16 @@ body{display:flex;height:100dvh;overflow:hidden}
 .logo{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--target);padding:0 6px;color:var(--text);font-size:var(--size-text);font-weight:600;text-decoration:none}
 .logo img{width:22px;height:22px}
 #chatSidebar nav{display:grid;gap:2px}
-#chatSidebar nav a,.side-open{
+#chatSidebar nav a{
   display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--target);padding:6px 10px;border-radius:var(--radius);
   background:transparent;color:var(--text);text-align:left;text-decoration:none;
 }
-#chatSidebar nav a:hover,.side-row:hover,.side-open:hover{background:var(--raised)}
+#chatSidebar nav a:hover{background:var(--raised)}
 #chatSidebar nav a[aria-current=page]{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .side-list{flex:1;display:flex;flex-direction:column;gap:var(--space-2);min-height:0;margin-top:var(--space-1);padding-top:var(--space-3);border-top:1px solid var(--line)}
 .side-list h2{color:var(--muted);font-size:var(--size-small)}
 .side-list-head{display:flex;align-items:center;justify-content:space-between;min-height:var(--space-5);padding-left:10px}
-.side-scroll{flex:1;min-height:0;margin-inline:-4px;padding-inline:4px;overflow-y:auto;overscroll-behavior:contain}
-.side-row{position:relative;display:flex;align-items:center;border-radius:var(--radius)}
-.side-row:has([aria-current=true]){background:var(--accent-soft)}
-.side-row:has([aria-current=true]) .side-open{font-weight:600}
-.side-row .side-open{flex:1;flex-wrap:wrap;gap:0;min-width:0;background:transparent;justify-content:flex-start}
-.side-open span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.side-row .side-open :is(span,small){flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.side-row small{color:var(--muted);font-weight:400;font-size:var(--size-small)}
-.side-pin{display:inline-flex;flex:none;color:var(--muted)}
-.side-more{opacity:0}
 .side-folder{color:var(--muted)}:is(#projectFolder,.side-folder)[data-mode=edit]{color:var(--accent)}
-.side-row:is(:hover,:focus-within) .side-more,.side-more[aria-expanded=true]{opacity:1}
-@media(hover:none){.side-more{opacity:1}}
 #sidebarLive{margin-top:var(--space-4)}
 #sidebarLive h2{padding:0 10px var(--space-1)}
 #sidebarAgents .side-open{justify-content:space-between}
@@ -276,7 +264,7 @@ button.round{border-radius:50%}
 .modal .box{flex:1;display:flex;flex-direction:column;min-width:0;border-radius:var(--radius);background:var(--surface);overflow:hidden}
 .modal .bar{flex:none;display:flex;align-items:center;gap:var(--space-2);min-height:56px;padding:6px var(--space-3);border-bottom:1px solid var(--line)}
 #modal{inset:0 0 0 auto;flex-direction:column;width:var(--preview-width);padding:0;border-left:1px solid var(--line);background:var(--surface);--preview-width:min(46vw,860px)}
-body.preview-open:not(.preview-mini):is([data-place=chat],[data-place=room]){padding-right:min(46vw,860px)}
+body.preview-open:not(.preview-mini):is([data-place=chat],[data-place=room],[data-place=tasks]){padding-right:min(46vw,860px)}
 /* The buttons keep one line: in a narrow panel they are icons, and their names are the tooltips. */
 #modal{container-type:inline-size}
 @media(min-width:801px){@container(max-width:680px){.pv-actions button{gap:0;min-width:var(--target);padding-inline:0}.pv-actions button>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}}
@@ -353,7 +341,7 @@ body.pv-dock .pane:not(.pv-off,.pv-none) .pv{position:relative;display:flex;flex
   .attachment{min-height:var(--target);border-radius:22px}.attachment button.icon{width:var(--target);min-width:var(--target);min-height:var(--target)}
   .evidence-tiles{grid-template-columns:minmax(0,1fr)}
   #modal,body.preview-mini #modal{inset:0;width:auto;height:auto;border:0;border-radius:0}
-  body.preview-open:not(.preview-mini):is([data-place=chat],[data-place=room]){padding-right:0}
+  body.preview-open:not(.preview-mini):is([data-place=chat],[data-place=room],[data-place=tasks]){padding-right:0}
   #modal .bar{flex-wrap:wrap}.pv-actions{order:9;flex:1 0 100%}.pv-actions button{flex:1}
   #mFull,#mMini{display:none}
   #modal.split .views{flex-direction:column}#modal.split .pv-code{border-right:0;border-bottom:1px solid var(--line)}
@@ -364,7 +352,7 @@ body.pv-dock .pane:not(.pv-off,.pv-none) .pv{position:relative;display:flex;flex
 }
 @media(max-width:460px){.welcome-starters{grid-template-columns:minmax(0,1fr);gap:var(--space-2)}}
 
-/* Old sessions of the coding apps (old-sessions.js) */
+/* Session history of the coding apps (old-sessions.js) */
 .session-rows{display:flex;flex-direction:column;gap:var(--space-2)}
 .session-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;height:auto;padding:var(--space-2) var(--space-3);text-align:left;white-space:normal}
 .session-row b{font-weight:600;overflow-wrap:anywhere}.session-row small{color:var(--muted);overflow-wrap:anywhere}

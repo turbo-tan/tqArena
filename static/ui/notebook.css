@@ -39,7 +39,7 @@ textarea.code{
 .answer.user{justify-self:end;max-width:85%;background:var(--accent-soft)}
 .answer pre{font:var(--size-small)/1.45 var(--mono);white-space:pre-wrap}
 .ask .row>input{flex:1 1 240px}
-.proposal{padding:var(--space-3);border:1px solid var(--accent);border-radius:var(--radius)}
+.proposal,.request{padding:var(--space-3);border:1px solid var(--accent);border-radius:var(--radius)}
 .diff{max-height:360px;overflow:auto;border-radius:var(--radius-small);background:var(--bg);font:var(--size-small)/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .diff div{padding:0 8px}
 .diff .add{background:color-mix(in srgb,var(--good) 16%,transparent)}

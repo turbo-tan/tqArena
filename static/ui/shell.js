@@ -13,6 +13,7 @@ window.arenaShell = (() => {
   // Places you look into for a moment: Close and Escape go back to where you were.
   const CLOSABLE = ["settings", "addins", "chats"];
   let current = "chat", talk = "chat", behind = "chat", heading = "", started = false;
+  let taskAt = {};  // what the page of Tasks shows: {task} or {chat: name of the agent}
 
   byId("skipLink").onclick = event => {
     event.preventDefault();
@@ -29,17 +30,19 @@ window.arenaShell = (() => {
     if (ID.test(query.get("room") || "")) return {place: "room", room: query.get("room")};
     const oldTab = /^#loom(?:-(tasks|chats|agents|memory))?$/.exec(url.hash);
     if (query.has("task") || oldTab || view === "tasks" || view === "loom") {
-      return {place: "tasks", task: query.get("task"), section: oldTab ? oldTab[1] || "tasks" : query.get("section")};
+      return {place: "tasks", task: query.get("task"), section: oldTab ? oldTab[1] || "tasks" : query.get("section"), chat: query.get("chat"), message: query.get("message")};
     }
     const named = Object.keys(VIEW_NAMES).find(place => VIEW_NAMES[place] === view) || view;
     if (Object.hasOwn(TITLES, named || "")) return {place: named, section: query.get("section")};
     return {place: null};
   }
-  function address(place, {section, task} = {}) {
+  function address(place, {section, task, chat, room} = {}) {
     const url = new URL("/", location.origin);
     if (place !== "chat") url.searchParams.set("view", VIEW_NAMES[place] || place);
     if (section) url.searchParams.set("section", section);
     if (task) url.searchParams.set("task", task);
+    if (chat) url.searchParams.set("chat", chat);
+    if (room) url.searchParams.set("room", room);
     return url.href;
   }
   function setAddress(place, options, replace = false) {
@@ -48,7 +51,7 @@ window.arenaShell = (() => {
   }
 
   /* Places */
-  // options: section (a part of the place), task, room; push: false when the address is right already.
+  // options: section (a part of the place), task, chat (an agent), room; push: false when the address is right already.
   function go(place, options = {}) {
     const role = document.body.dataset.arenaRole;
     if (role && role !== "owner" && ["notebooks", "tasks", "addins"].includes(place)) place = "chat";
@@ -58,6 +61,7 @@ window.arenaShell = (() => {
     current = place;
     heading = "";
     if (place === "chat" || place === "room") talk = place;
+    if (place === "tasks" && (options.task || options.section)) taskAt = {task: options.task, chat: options.chat};
     if (!CLOSABLE.includes(place)) behind = place;
     if (before !== place) actions[before]?.hide?.();
     document.body.dataset.place = place;
@@ -110,13 +114,17 @@ window.arenaShell = (() => {
       href.searchParams.set("embedded", "1");
       if (target?.task) href.searchParams.set("task", target.task);
       else if (target?.section && !OWN_PAGE[target.section]) href.hash = target.section;
+      if (target?.chat) href.searchParams.set("chat", target.chat);
+      if (target?.message) href.searchParams.set("message", target.message);
       // Compared with what the frame shows now: its own links and tabs move it too.
-      if (!node.getAttribute("src") || (target && href.href !== node.contentWindow.location.href)) node.src = href.href;
+      // replace(): the address of the shell is the one step for the Back button, the frame adds no second one.
+      if (!node.getAttribute("src")) node.src = href.href;
+      else if (target && href.href !== node.contentWindow.location.href) node.contentWindow.location.replace(href.href);
     });
   }
   const openTasks = frame("loomFrame", "/loom"), openNotebooks = frame("notebookFrame", "/notebook");
-  actions.tasks = {show: ({task, section, push, load}) => {
-    openTasks(task || section || load || push === false ? {task, section: TASK_TABS.includes(section) ? section : undefined} : undefined);
+  actions.tasks = {show: ({task, section, chat, message, push, load}) => {
+    openTasks(task || section || load || push === false ? {task, chat, message, section: TASK_TABS.includes(section) ? section : undefined} : undefined);
   }};
   actions.notebooks = {show: () => openNotebooks()};
   addEventListener("message", event => {
@@ -124,7 +132,10 @@ window.arenaShell = (() => {
     if (event.origin !== location.origin || event.source !== byId("loomFrame").contentWindow || current !== "tasks" ||
         data?.type !== "arena-task-route" || !TASK_TABS.includes(data.tab) ||
         (data.task !== null && (typeof data.task !== "string" || !ID.test(data.task)))) return;
-    setAddress("tasks", {task: data.task, section: data.task || data.tab === "tasks" ? undefined : data.tab}, true);
+    taskAt = {task: data.task, chat: typeof data.chat === "string" ? data.chat : null};
+    setAddress("tasks", {task: data.task, chat: taskAt.chat, section: data.task || data.tab === "tasks" ? undefined : data.tab}, true);
+    sync();
+    redraw();
   });
 
   /* Sidebar */
@@ -151,16 +162,17 @@ window.arenaShell = (() => {
 
   function sync() {
     const open = narrow.matches ? mobileOpen : desktopOpen, chat = current === "chat", room = current === "room";
+    const named = chat || room || (current === "tasks" && Boolean(taskAt.task || taskAt.chat));
     document.body.classList.toggle("sidebar-open", open);
     sidebar.hidden = !open;
     backdrop.hidden = !open || !narrow.matches;
     toggle.hidden = open && !narrow.matches;
     toggle.setAttribute("aria-expanded", String(open));
-    byId("placeTitle").hidden = chat || room;
+    byId("placeTitle").hidden = named;
     byId("placeTitle").textContent = heading || TITLES[current];
-    byId("chatTitle").hidden = !(chat || room);
-    byId("moreMenuToggle").hidden = !(chat || room);
-    byId("moreMenuToggle").setAttribute("aria-label", room ? "Room menu" : "Chat menu");
+    byId("chatTitle").hidden = !named;
+    byId("moreMenuToggle").hidden = !(chat || room || named && narrow.matches);  // a task has its own row of buttons on a wide screen
+    byId("moreMenuToggle").setAttribute("aria-label", room ? "Room menu" : chat ? "Chat menu" : "Conversation menu");
     byId("placeClose").hidden = !CLOSABLE.includes(current);
     byId("placeClose").setAttribute("aria-label", "Close " + TITLES[current]);
     byId("compareToggle").hidden = !chat;
@@ -172,33 +184,56 @@ window.arenaShell = (() => {
 
   /* Lists of chats and rooms */
   const list = byId("sidebarChats"), search = byId("sidebarSearch"), status = byId("sidebarStatus");
-  let chats = [], rooms = [], agents = [], found = null, refreshId = 0, listKey = "";
-  function roomTitle(room) {
-    const names = (room?.participants || []).map(person => "@" + person.slug);
-    return (room?.summary || room?.title || "").trim()
-      || (names.length ? names.slice(0, 2).join(", ") + (names.length > 2 ? " +" + (names.length - 2) : "") : "New room");
+  let chats = [], agents = [], found = null, refreshId = 0, listKey = "", lastShown;
+  const roomTitle = arenaSwitcher.title;
+  const roomOf = id => arenaSwitcher.items.find(item => item.id === id);
+  // The conversation that is open now.
+  const isOpen = item => current === "room" ? item.id && item.id === window.currentArenaRoom?.()?.id
+    : current === "tasks" && (item.kind === "task" ? item.id === taskAt.task : item.kind === "dm" && item.agent === taskAt.chat);
+  function openTalk(item) {
+    closeSidebar();
+    if (item.kind === "room") return window.openArenaRoom(item.id);
+    const there = item.kind === "task" ? {task: item.id} : {section: "chats", chat: item.agent}, page = byId("loomFrame").contentWindow;
+    // The page of Tasks is open already: it goes there itself, which is one step for the Back button.
+    if (current === "tasks" && page?.navigate) return page.navigate(there.section || "tasks", there.task, there.chat);
+    go("tasks", there);
   }
-  const isPinned = room => Number(Boolean(room.settings?.pinned));
+  const mayTalk = () => document.body.dataset.arenaRole !== "viewer";
+  const showSwitcher = () => arenaSwitcher.sheet({isCurrent: isOpen, go: item => run(() => openTalk(item)), create: mayTalk() && (() => byId("roomNew").click())});
+  function talkItems(item) {
+    if (!mayTalk() || !item.id) return null;
+    const pin = {label: item.pinned ? "Unpin" : "Pin to top", icon: "pin", run: () => run(() => pinRoom(item))};
+    if (item.kind === "dm") return [pin];
+    const rename = {label: "Rename", icon: "edit", run: () => run(() => renameRoom(item))};
+    return item.kind === "task" ? [rename, pin] : [rename, pin, "line",
+      {label: "Delete room", icon: "trash", danger: true, run: () => run(() => window.deleteArenaRoom(item.id))}];
+  }
   const isSavedChat = id => chats.some(chat => chat.id === id);
   function syncTitle() {
     const title = byId("chatTitle");
     let text = "New chat", known = false;
     if (current === "room") {
       const live = window.currentArenaRoom?.();
-      text = live ? roomTitle({...rooms.find(room => room.id === live.id), ...live}) : "Rooms";
-      known = Boolean(live);
+      text = live ? roomTitle({...roomOf(live.id), ...live}) : "Rooms";
+    } else if (current === "tasks") {
+      const item = arenaSwitcher.items.find(isOpen);
+      text = item ? roomTitle(item) : taskAt.chat ? "@" + taskAt.chat : "Task";
     } else {
       const chat = chats.find(item => item.id === sessionId);
       text = chat?.title || (panes.find(p => p.paneId === activePaneId) || panes[0])?.history.find(m => m.role === "user")?.content || "New chat";
       known = Boolean(chat);
     }
     title.replaceChildren(ui.el("span", {}, text));
-    title.title = known ? "Rename" : "";
-    title.disabled = !known || document.body.dataset.arenaRole === "viewer";
+    // The title of a chat renames it. The title of a conversation opens the list of all of them.
+    const list = current !== "chat";
+    title.classList.toggle("switches", list);
+    title.title = list ? "Go to another room, task or person" : known ? "Rename" : "";
+    if (list) title.setAttribute("aria-haspopup", "dialog"); else title.removeAttribute("aria-haspopup");
+    title.disabled = !list && (!known || document.body.dataset.arenaRole === "viewer");
   }
-  function row(id, name, {open, current: isCurrent, note, items, folder}) {
+  function row(id, name, {open, current: isCurrent, items, folder}) {
     const button = ui.el("button", {class: "side-open", "aria-current": isCurrent ? "true" : undefined, onclick: () => run(open)},
-      ui.el("span", {}, name), note && ui.el("small", {}, note));
+      ui.el("span", {}, name));
     const node = ui.el("div", {class: "side-row", "data-id": id}, button, folder);
     if (items && document.body.dataset.arenaRole !== "viewer") {
       const more = ui.iconButton("more", "Menu for " + name, undefined, {class: "side-more"});
@@ -209,30 +244,21 @@ window.arenaShell = (() => {
   }
   function renderList() {
     if (!started) return;
-    const inRoom = current === "room", words = search.value.trim().toLowerCase();
-    byId("sidebarListTitle").textContent = inRoom ? "Your rooms" : "Chats";
-    search.placeholder = inRoom ? "Search rooms" : "Search chats";
+    const talks = current === "room" || current === "tasks", words = search.value.trim().toLowerCase();
+    byId("sidebarListTitle").textContent = talks ? "Go to" : "Chats";
+    search.placeholder = talks ? "Search rooms and tasks" : "Search chats";
     search.setAttribute("aria-label", search.placeholder);
-    byId("roomNew").hidden = !inRoom || document.body.dataset.arenaRole === "viewer";
-    const roomChats = new Set(rooms.map(room => room.session_id).filter(Boolean));
-    const openRoom = window.currentArenaRoom?.()?.id;
-    const shown = inRoom
-      ? rooms.filter(room => roomTitle(room).toLowerCase().includes(words)).sort((a, b) => isPinned(b) - isPinned(a) || (b.updated || b.created || 0) - (a.updated || a.created || 0))
-      : (found || chats).filter(chat => !roomChats.has(chat.id));
-    list.replaceChildren(...shown.map(item => inRoom
-      ? row(item.id, roomTitle(item), {
-          folder: isPinned(item) ? ui.el("span", {class: "side-pin", icon: "pin", title: "Pinned"}, ui.el("span", {class: "sr-only"}, "Pinned")) : undefined,
-          current: item.id === openRoom, open: () => { closeSidebar(); return window.openArenaRoom(item.id); },
-          note: (item.summary || item.title) && item.participants?.length ? item.participants.map(person => "@" + person.slug).join(" ")
-            : !item.participants?.length && item.created ? new Date(item.created * 1000).toLocaleString([], {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}) : "",
-          items: () => [{label: "Rename", icon: "edit", run: () => run(() => renameRoom(item))},
-            {label: isPinned(item) ? "Unpin" : "Pin to top", icon: "pin", run: () => run(() => pinRoom(item))}, "line",
-            {label: "Delete room", icon: "trash", danger: true, run: () => run(() => window.deleteArenaRoom(item.id))}]})
-      : row(item.id, item.title || "Untitled chat", {
-          current: current === "chat" && item.id === sessionId, open: () => { closeSidebar(); return openSession(item.id); },
-          folder: chatFolder.icon(item.id), items: () => chatItems(item)})));
+    byId("roomNew").hidden = !talks || !mayTalk();
+    const roomChats = new Set(arenaSwitcher.items.map(room => room.session_id).filter(Boolean));
+    const shown = talks ? arenaSwitcher.list({words, redraw: renderList, isCurrent: isOpen, open: item => run(() => openTalk(item)), menu: talkItems})
+      : (found || chats).filter(chat => !roomChats.has(chat.id)).map(item => row(item.id, item.title || "Untitled chat", {
+        current: current === "chat" && item.id === sessionId, open: () => { closeSidebar(); return openSession(item.id); },
+        folder: chatFolder.icon(item.id), items: () => chatItems(item)}));
+    list.replaceChildren(...shown);
+    const here = list.querySelector("[aria-current=true]")?.parentNode;
+    if (here?.dataset.id !== lastShown) { lastShown = here?.dataset.id; here?.scrollIntoView({block: "nearest"}); }
     status.hidden = Boolean(shown.length);
-    if (!shown.length) status.textContent = words ? "Nothing found." : inRoom ? "No rooms yet." : "No saved chats yet.";
+    if (!shown.length) status.textContent = words ? "Nothing found." : talks ? "No rooms yet." : "No saved chats yet.";
     byId("sidebarLive").hidden = !agents.length;
     byId("sidebarAgents").replaceChildren(...agents.map(session => {
       const [state, word] = !session.connected ? ["down", "Offline"]
@@ -260,13 +286,13 @@ window.arenaShell = (() => {
     return true;
   }
   async function renameRoom(room) {
-    const summary = await ui.ask({title: "Rename room", label: "Name", value: (room.summary || room.title || "").trim(), maxLength: 200});
+    const summary = await ui.ask({title: "Rename room", label: "Name", value: (room.summary || room.title || "").trim(), maxLength: 120});
     if (summary === null) return;
     await api("/api/rooms/" + encodeURIComponent(room.id), {method: "PATCH", body: JSON.stringify({summary})});
     await refresh();
   }
   async function pinRoom(room) {
-    await api("/api/rooms/" + encodeURIComponent(room.id) + "/pin", {method: "PUT", body: JSON.stringify({pinned: !isPinned(room)})});
+    await api("/api/rooms/" + encodeURIComponent(room.id) + "/pin", {method: "PUT", body: JSON.stringify({pinned: !room.pinned})});
     await refresh();
   }
   async function exportChat(id) {
@@ -285,10 +311,9 @@ window.arenaShell = (() => {
   async function refresh() {
     if (!started || document.hidden) return;
     const id = ++refreshId;
-    const [history, roomList, live] = await Promise.allSettled([api("/api/sessions?limit=30"), api("/api/rooms"), api("/api/client-sessions"), chatFolder.load()]);
+    const [history, roomList, live] = await Promise.allSettled([api("/api/sessions?limit=30"), arenaSwitcher.load(), api("/api/client-sessions"), chatFolder.load()]);
     if (id !== refreshId) return;
     if (history.status === "fulfilled") chats = history.value;
-    if (roomList.status === "fulfilled") rooms = roomList.value.rooms || [];
     if (live.status === "fulfilled") agents = live.value.sessions;
     if (history.status === "rejected" && roomList.status === "rejected") {
       status.hidden = false;
@@ -301,16 +326,18 @@ window.arenaShell = (() => {
   function redraw() {
     if (!started) return;
     const key = JSON.stringify([current, sessionId, window.currentArenaRoom?.()?.id, found,
-      chats.map(c => [c.id, c.title, c.updated]), rooms.map(r => [r.id, r.title, r.summary, r.updated, r.participants?.map(p => p.slug)]),
+      taskAt, chats.map(c => [c.id, c.title, c.updated]), arenaSwitcher.items, saved(arenaSwitcher.SEEN),
       agents.map(a => [a.id, a.title, a.status, a.connected]), chatFolder.key((found || chats).map(c => c.id))]);
     // Rebuild only after a change, so an open menu and the focus survive the timer.
-    if (key === listKey) syncTitle();
+    if (key === listKey || list.querySelector(".side-more[aria-expanded=true]")) syncTitle();
     else { listKey = key; renderList(); }
   }
+  document.addEventListener("arena-seen", () => redraw());
+  addEventListener("storage", event => { if (event.key === arenaSwitcher.SEEN) redraw(); });  // read in the frame or another tab
   let searchTimer;
   async function searchChats(draw = true) {
     const words = search.value.trim();
-    const result = words && current !== "room" ? await api("/api/sessions?limit=30&query=" + encodeURIComponent(words)) : null;
+    const result = words && !["room", "tasks"].includes(current) ? await api("/api/sessions?limit=30&query=" + encodeURIComponent(words)) : null;
     if (words !== search.value.trim()) return;
     found = result;
     if (draw) renderList();
@@ -336,12 +363,17 @@ window.arenaShell = (() => {
     // The title of a part of a place, for example Add-ins, Coding tools
     title(text) { heading = text; sync(); },
     chat: id => chats.find(item => item.id === id),
+    // The page that shows the conversation: this one, or the one of Tasks in its frame.
+    threadView: () => current === "tasks" && byId("loomFrame").contentWindow?.arenaThread || arenaThread,
+    pressTitle: () => current === "chat" ? window.arenaShell.rename() : showSwitcher(),
+    // The address names the open Room. A step for the Back button only when a person chose another one.
+    roomAddress(id, step = false) { if (current === "room") setAddress("room", {room: id}, !step); },
     // What a place does when it opens and closes: {show(options, isNew), hide()}
     register(place, handlers) { actions[place] = handlers; },
     rename: () => run(async () => {
       if (current === "room") {
         const live = window.currentArenaRoom?.();
-        if (live) await renameRoom({...rooms.find(room => room.id === live.id), ...live});
+        if (live) await renameRoom({...roomOf(live.id), ...live});
       } else {
         const chat = chats.find(item => item.id === sessionId);
         if (chat) await renameChat(chat);

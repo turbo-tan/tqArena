@@ -222,6 +222,7 @@ class TeamContext:
             '/api/sessions/{sid}/panes/{pid}/reset': {'POST'},
             '/api/sessions/{sid}/panes/{pid}/head': {'POST'},
             '/api/sessions/{sid}/panes/{pid}/artifacts': {'POST'},
+            '/api/conversations': {'GET'},
             '/api/rooms': {'GET','POST'},
             '/api/rooms/promote': {'POST'},
             '/api/rooms/{rid}': {'GET','PATCH','DELETE'},

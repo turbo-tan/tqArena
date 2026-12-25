@@ -10,22 +10,23 @@ Add-ins is offered in no chat, and the server refuses it.
 Tools and the **project folder** (read only, or can change files) belong to one chat. They are saved with it. A new chat, a copy
 and an imported chat start without them. Only a profile that is **used for new chats with this model** brings its tools along.
 
-- **Web search** uses DuckDuckGo, without a key. SearXNG and Tavily are possible too: **Change** on the card. **Test** tries it.
+- **Web search** uses DuckDuckGo, without a key ([step by step](web-search.md)). SearXNG and Tavily are possible too: **Change** on the card. **Test** tries it.
 - **Pictures** need a picture server: [Pictures](image-generation.md).
 - The model must support tools, and it decides itself when to use one. Errors of a tool are shown in the chat.
 
-### Old sessions of a folder
+### Session history
+<a id="old-sessions-of-a-folder"></a>
 
 A chat with a project folder has a small folder icon beside **+** and in the list of chats. It is coloured when the model can
 change files. Hold the mouse on it to see the path, and press it for everything below.
 
-**Old sessions** lists what Claude Code, Codex, Antigravity and OpenCode did in that folder
+**Session history** lists what Claude Code, Codex, Antigravity and OpenCode did in that folder
 and in its git working copies on this computer. Search, choose one app, and read the messages.
 
-- **Continue here** starts a new chat with the first request and the end of the old session. The folder is on, read only.
+- **Restore session** starts a new chat with the first request and the end of that session. The folder is on, read only.
 - **Copy command** gives the command that opens the same session in its own app.
-- Your model gets the old text only when you continue. tqArena never changes the files of these apps.
-- A session shows its last 200 messages. Only the owner sees old sessions.
+- Your model gets the text only when you restore a session. tqArena never changes the files of these apps.
+- A session shows its last 200 messages. Only the owner sees the session history.
 
 ### Changes in a folder
 
@@ -65,6 +66,8 @@ Saved headers and secret values are encrypted when a login is set, and are never
 
 In Docker, a program runs inside the container. Put what it needs into your own image, and mount files read-only. A web address may
 be anywhere the container can reach; the computer itself is `host.docker.internal`.
+
+<a href="clips/tool-server.mp4"><img src="clips/tool-server.webp" alt="The text tools example is added and a model uses it" width="640"></a>
 
 Exercise: [add a small tool](../demo/04-mcp/README.md).
 

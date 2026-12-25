@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/static/ui/theme.css">
 <link rel="stylesheet" href="/static/ui/season.css">
 <link rel="stylesheet" href="/static/ui/ui.css">
-<link rel="stylesheet" href="/static/ui/tasks.css">
+<link rel="stylesheet" href="/static/ui/tasks.css"><link rel="stylesheet" href="/static/ui/switcher.css"><link rel="stylesheet" href="/static/ui/thread-view.css">
 <script src="/static/ui/theme.js"></script>
 <style>
 /* Layout of the Tasks page. Colours come from theme.css, buttons, fields and dialogs from ui.css. */
@@ -72,7 +72,7 @@ dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 10px;margin:0;f
   main{padding-inline:var(--space-3)}.side:not(dialog){max-width:none}
   .project-tabs{display:none}.project-picker{flex:1;min-width:0;justify-content:flex-start}.project-picker>.chevron{margin-left:auto}
   .board{grid-template-columns:minmax(0,1fr);overflow:visible}.col{min-height:0}
-  .chatlist{flex:1 1 100%}.split:has(.next)>.side{order:-1}
+  .chatlist{flex:1 1 100%}.chats:has(.thread[data-agent]) .chatlist,.in-frame{display:none}.split:has(.next)>.side{order:-1}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{min-height:0}
   .step{gap:var(--space-2)}.code{flex-direction:column}
 }
@@ -150,7 +150,7 @@ dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 10px;margin:0;f
 <script src="/static/vendor/purify.min.js"></script>
 <script src="/static/ui/ui.js"></script>
 <script src="/static/ui/tasks.js"></script>
-<script src="/static/ui/presence.js"></script>
+<script src="/static/ui/agent-status.js"></script><script src="/static/ui/switcher.js"></script><script src="/static/ui/thread-view.js"></script><script src="/static/ui/presence.js"></script>
 <script>
 "use strict";
 const {el} = ui, {api} = arenaTasks;
@@ -162,8 +162,7 @@ function problem(id, text) { $(id).textContent = text || ""; $(id).hidden = !tex
 for (const button of document.querySelectorAll("[data-close]")) button.onclick = () => button.closest("dialog").close();
 function when(t) { return t ? new Date(t * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}) : ""; }
 const ORDER = ["queued", "claimed", "planned", "building", "gating", "review", "done"];
-const STATE = {queued: "Waiting", claimed: "Taken", planned: "Planned", building: "In work", gating: "Being checked",
-  review: "Ready for you", blocked: "Blocked", done: "Done", cancelled: "Cancelled"};
+const {STATE} = arenaSwitcher;
 const LOOK = {review: "setup", blocked: "down", done: "ready", queued: "off", cancelled: "off"};
 const NEXT = {queued: "an agent takes it, or you assign it", claimed: "the agent posts a plan", planned: "the agent starts",
   building: "the agent hands in its work", gating: "the agent reports the check", review: "you approve it or send it back",
@@ -181,18 +180,18 @@ function route() {
   const want = location.hash.slice(1);
   tab = task ? "tasks" : TABS.includes(want) ? want : "tasks";
   openTask = task;
-  openChat = null;
+  openChat = tab === "chats" ? new URLSearchParams(location.search).get("chat") : null;
   arenaTasks.select(tab);
-  if (embedded && window.parent !== window) {
-    window.parent.postMessage({type: "arena-task-route", task: openTask, tab}, location.origin);
-  }
+  arenaTasks.tell(tab, openTask, openChat);
   render();
 }
 
-function navigate(tabName, task = null) {
+function navigate(tabName, task = null, chat = null) {
   const url = new URL(location.href);
   if (task) url.searchParams.set("task", task);
   else url.searchParams.delete("task");
+  if (chat) url.searchParams.set("chat", chat);
+  else url.searchParams.delete("chat");
   url.hash = task ? "" : tabName;
   if (url.href !== location.href) history.pushState(null, "", url);
   route();
@@ -368,14 +367,15 @@ function colourOf(author) {
   if (!people.includes(author)) people.push(author);
   return `var(--person-${[2, 5, 3, 4, 6, 1][people.indexOf(author) % 6]})`;
 }
-function message(m) {
+function message(m, where) {
   const node = el("article", {class: m.author === "human" ? "msg mine" : "msg", "data-kind": m.kind},
-    el("span", {class: "by mute small"}, el("b", {}, m.author === "human" ? "You" : "@" + m.author), ({plan: ", plan", gate: ", check", result: ", result"}[m.kind] || "") + ", " + when(m.created)),
+    el("span", {class: "by mute small"}, el("b", {}, m.author === "human" ? "You" : "@" + m.author), ({plan: ", plan", gate: ", check", result: ", result"}[m.kind] || "") + ", ", arenaThread.stamp(m, when(m.created), where)),
     el("div", {class: "body md"}, ui.markdown(m.content, {comment: true})));
   if (m.author !== "human") node.style.setProperty("--who", colourOf(m.author));
-  return node;
+  return arenaTasks.previewable(node, m.content);
 }
-const thread = (room, rid) => arenaPresence.thread(room, rid, message);
+const thread = (room, rid, where, history) => arenaPresence.thread(room, rid, {message: m => message(m, where), colourOf, events: arenaPresence.changes(history)});
+const viewButton = () => { const node = arenaThread.button(); node.classList.toggle("in-frame", embedded); return node; };
 
 function composer(rid, label) {
   const box = el("textarea", {"aria-label": label, rows: "2", placeholder: label + ". @name reaches an agent"});
@@ -774,15 +774,15 @@ async function renderTask(task, revision, background) {
       }}, "Cancel task")) : null);
   $("view").replaceChildren(
     el("div", {class: "row task-head"}, el("button", {class: "ghost", icon: "back", onclick: () => navigate("tasks")}, "All tasks"),
-      el("h1", {}, card.title || "(untitled)"), stateMark(card.state),
-      el("span", {class: "sp"}),
+      arenaTasks.title("h1", card.title || "(untitled)", {task}, navigate), stateMark(card.state),
+      el("span", {class: "sp"}), viewButton(),
       ownerSignedIn ? el("button", {icon: "code", onclick: () => openChanges(task)}, "Coding session") : null,
       card.can_book && ['queued', 'claimed', 'planned', 'building', 'gating'].includes(card.state)
         && !card.bookings?.some(b => ['booked', 'running', 'lease lost'].includes(b.state))
         ? el('button', {class: 'pri', onclick: () => openBooking(task)}, 'Book a machine') : null,
       el("button", {icon: "link", onclick: () => copyTaskLink(task)}, "Copy link")),
     activity,
-    el("div", {class: "split"}, el("div", {class: "thread"}, thread(room, task), reply), side));
+    el("div", {class: "split"}, el("div", {class: "thread"}, thread(room, task, "/?task=" + task, card.history), reply), side));
 }
 
 const drafts = {};
@@ -797,7 +797,7 @@ async function renderChats() {
     return $("view").replaceChildren(ui.empty("No agents yet. Add one, then you can write to it here.",
       el("button", {class: "pri", icon: "plus", onclick: () => navigate("agents")}, "Add an agent")));
   }
-  const agent = openChat;
+  const agent = chats.some(c => c.agent === openChat) ? openChat : null;
   let pane = el("div", {class: "thread"}, el("p", {class: "mute"}, "Choose an agent to write to it alone. For one discussion with several agents, open a Room. For work with a goal and a result, make a task."));
   if (agent) {
     const rid = (await api("POST", `/api/loom/chats/${agent}`, {})).room;
@@ -805,10 +805,11 @@ async function renderChats() {
     if (tab !== "chats" || agent !== openChat) return;
     const reply = composer(rid, "Message to @" + agent);
     reply.querySelector("textarea").value = drafts[agent] || "";
-    pane = el("section", {class: "thread", "data-agent": agent, "aria-label": "Chat with " + agent}, el("h2", {}, "@" + agent), ...thread(room, rid), reply);
+    pane = el("section", {class: "thread", "data-agent": agent, "aria-label": "Chat with " + agent}, el("div", {class: "row"}, arenaTasks.title("h2", "@" + agent, {chat: agent}, navigate), el("span", {class: "sp"}), viewButton()),
+      ...thread(room, rid, "/?view=tasks&section=chats&chat=" + agent), reply);
   }
   const list = el("nav", {class: "chatlist", "aria-label": "Agent chats"}, chats.map(c => el("button", {
-    "aria-current": String(agent === c.agent), "data-agent": c.agent, onclick: () => { openChat = c.agent; render(); }},
+    "aria-current": String(agent === c.agent), "data-agent": c.agent, onclick: () => navigate("chats", null, c.agent)},
     el("b", {}, arenaPresence.dot(""), "@" + c.agent), el("span", {class: "mute small"}, c.last ? (c.last.author === "human" ? "You: " : "") + c.last.content.slice(0, 60) : "No messages yet"))));
   $("view").replaceChildren(el("div", {class: "chats"}, list, pane));
   arenaPresence.mark(list).catch(fail);
@@ -822,11 +823,6 @@ const NAME_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 let wizard = null;  // {runtime, name, created, line, local, done}
 let waitTimer = null;
 
-function ago(t) {
-  if (!t) return null;
-  const s = Date.now() / 1000 - t;
-  return s < 120 ? "now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : when(t);
-}
 function suggestName(runtime, taken) {
   const base = RUNTIME_BASE[runtime] || "agent";
   if (!taken.has(base)) return base;
@@ -895,7 +891,7 @@ function connectWizard(local, taken, models) {
     if (w.runtime === "model" && !w.profile && models.profiles.length) w.profile = models.profiles[0].id;
     const profiles = w.runtime === "model" ? el("div", {class: "tiles", role: "radiogroup", "aria-label": "Which model"}, models.profiles.map(p => el("button", {
       class: "tile", role: "radio", "aria-checked": String(w.profile === p.id), onclick: () => { w.profile = p.id; renderAgents(); }},
-      el("b", {}, p.name), el("span", {class: "mute small"}, [p.engine, p.model].filter(Boolean).join(", "))))) : null;
+      el("b", {}, p.name), el("span", {class: "mute small"}, p.model || "")))) : null;
     const name = el("input", {"aria-label": "Agent name", value: w.name, maxlength: "40", autocomplete: "off", spellcheck: "false"});
     const err = el("p", {class: "field-error", role: "alert", icon: "warn", hidden: true});
     const hint = el("span", {class: "mute small"}, "People and agents call it @" + (w.name || "name"));
@@ -1007,7 +1003,7 @@ async function renderMemory() {
 
 async function renderAgents() {
   clearTimeout(waitTimer);
-  const [agents, local, models] = await Promise.all([api("GET", "/api/loom/agents").then(r => r.agents), api("GET", "/api/loom/local-agents").then(r => r.agents), api("GET", "/api/loom/models")]);
+  const [agents, local, models, here] = await Promise.all([api("GET", "/api/loom/agents").then(r => r.agents), api("GET", "/api/loom/local-agents").then(r => r.agents), api("GET", "/api/loom/models"), api("GET", "/api/loom/presence")]);
   const profileName = Object.fromEntries(models.profiles.map(p => [p.id, p.name]));
   const active = agents.filter(a => !a.revoked), removed = agents.filter(a => a.revoked && !active.some(b => b.agent === a.agent));
   const taken = new Set(active.map(a => a.agent));
@@ -1017,9 +1013,9 @@ async function renderAgents() {
     if (!wizard.done) waitTimer = setTimeout(() => { if (tab === "agents" && wizard) renderAgents(); }, 2000);
   }
   const rows = active.map(a => {
-    const seen = ago(a.last_seen), isModel = a.runtime === "model", note = (models.status[a.agent] || {}).note || "idle";
+    const isModel = a.runtime === "model", note = (models.status[a.agent] || {}).note || "idle";
     const [look, text] = isModel ? (note.startsWith("error") ? ["down", "Has a problem"] : note === "working" ? ["ready", "Working"] : ["ready", "Ready"])
-      : seen === "now" ? ["ready", "Connected"] : seen ? ["off", "Seen " + seen] : ["setup", "Never connected"];
+      : (([look, words]) => [{ok: "ready", run: "setup"}[look] || "off", words])(agentStatus.now(here.agents.find(p => p.agent === a.agent) || {status: "never"}));
     const more = ui.iconButton("more", "More for " + a.agent);
     ui.menu(more, () => [
       isModel ? {label: "Stop its work", icon: "stop", run: async () => {
@@ -1046,7 +1042,7 @@ async function renderAgents() {
         el("b", {}, "@" + a.agent),
         el("span", {class: "mute small"}, [isModel ? "Your model, " + (profileName[a.profile_id] || "profile is missing") : a.runtime || "Agent", a.rooms === "*" ? null : "only in " + a.rooms.length + " tasks"].filter(Boolean).join(", "))),
       el("span", {class: "status", "data-state": look, title: isModel && note !== "idle" ? note : undefined}, text),
-      el("button", {icon: "chat", onclick: () => { navigate("chats"); openChat = a.agent; }}, "Chat"), more);
+      el("button", {icon: "chat", onclick: () => navigate("chats", null, a.agent)}, "Chat"), more);
   });
   const add = () => { const rt = models.profiles.length ? "model" : (local.find(r => r.one_click) || {runtime: "claude_code"}).runtime; wizard = {runtime: rt, name: suggestName(rt, taken)}; renderAgents(); };
   const main = el("div", {class: "thread narrow"},

@@ -388,7 +388,7 @@ async def three_asset(path: str):
 
 
 # Shared look and behaviour of all pages (docs/design.md, section 3). A fixed list like VENDOR_TYPES, no build step.
-UI_TYPES = {"presence.js": "application/javascript", "theme.css": "text/css", "ui.css": "text/css", "chat.css": "text/css", "rooms.css": "text/css", "places.css": "text/css",
+UI_TYPES = {"presence.js": "application/javascript", "agent-status.js": "application/javascript", "switcher.js": "application/javascript", "switcher.css": "text/css", "thread-view.js": "application/javascript", "thread-view.css": "text/css", "theme.css": "text/css", "ui.css": "text/css", "chat.css": "text/css", "rooms.css": "text/css", "places.css": "text/css",
             "theme.js": "application/javascript", "ui.js": "application/javascript", "shell.js": "application/javascript",
             "settings.js": "application/javascript", "sign-in.js": "application/javascript", "scene.js": "application/javascript",
             "preview.js": "application/javascript", "pictures.js": "application/javascript", "searches.js": "application/javascript",
@@ -2235,9 +2235,9 @@ team_manager=team_module.TeamManager(_sys.modules[__name__])
 from . import mfa as mfa_module
 mfa_manager=mfa_module.MfaManager(_sys.modules[__name__])
 rooms_manager = room_module.install(_sys.modules[__name__])
-from . import chat_team, discovery, room_pins
+from . import chat_team, conversations, discovery, room_pins
 chat_team.install(_sys.modules[__name__])
-for feature in (chat_settings, agent_sessions, changes, chat_copy, discovery, room_pins):
+for feature in (chat_settings, agent_sessions, changes, chat_copy, conversations, discovery, room_pins):
     feature.install(_sys.modules[__name__])
 from . import loom as loom_module
 loom = loom_module.install(_sys.modules[__name__], rooms_manager)
@@ -2299,7 +2299,7 @@ def main():
         return discovery.command(_sys.modules[__name__], *_sys.argv[1:])
     if not _sys.argv[1:] and _sys.stdin.isatty() and _sys.stdout.isatty():
         return discovery.launch(_sys.modules[__name__])  # somebody typed "tqarena": start it and open the browser
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(epilog="Other commands: tqarena setup (choose a model), tqarena doctor (find out what is wrong). Each has its own --help.")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=7860)
     ap.add_argument("--production", action="store_true", help="Require password-protected configuration")

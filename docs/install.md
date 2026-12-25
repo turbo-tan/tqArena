@@ -36,6 +36,10 @@ The install needs about 2 GB on the disk. The model comes later, and only after 
 The next time `tqarena` starts the same model again, without a download, until you press **Stop the model** in Settings,
 Connections. When a newer engine wants another model, the page asks again.
 
+<a href="clips/first-start.mp4"><img src="clips/first-start.webp" alt="The first page finds a model, and the first question is answered" width="640"></a>
+
+`tqarena doctor` tells you what is wrong when something does not work. [More](getting-started.md#check-and-repair)
+
 ## Where things are
 
 | What | Folder |

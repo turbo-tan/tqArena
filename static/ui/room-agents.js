@@ -24,9 +24,9 @@ window.roomAgents = (() => {
     if (window.currentArenaRoom?.()?.id !== room.id || !list.isConnected) return;
     list.querySelectorAll("[data-room-join]").forEach(node => node.remove());
     const taken = new Set([...(room.agents || []), ...room.participants.map(person => person.slug)]);
-    for (const {agent, listening} of agents.filter(item => !taken.has(item.agent))) {
+    for (const {agent, ...here} of agents.filter(item => !taken.has(item.agent))) {
       const join = el("button", {icon: "plus", onclick: () => change(join, room, agent, "PUT", show)}, `Add @${agent}`);
-      list.append(el("li", {"data-room-join": agent}, join, el("small", {class: "mute"}, listening ? "Listening now" : "Not connected now")));
+      list.append(el("li", {"data-room-join": agent}, join, el("small", {class: "mute"}, agentStatus.now(here)[1])));
     }
   }
 
@@ -50,7 +50,7 @@ window.roomAgents = (() => {
     const box = el("div", {class: "stack", hidden: true, id: "roomWithAgents"});
     api("/api/loom/presence").then(({agents}) => {
       if (!agents.length || !mayChange()) return;
-      const ticks = agents.map(({agent, listening}) => el("input", {type: "checkbox", value: agent, checked: listening}));
+      const ticks = agents.map(({agent, status}) => el("input", {type: "checkbox", value: agent, checked: ["listening", "working"].includes(status)}));
       const start = el("button", {class: "pri", icon: "chat", onclick: () => ui.busy(start, "Creating...", async () => {
         const chosen = ticks.filter(tick => tick.checked).map(tick => tick.value);
         if (!chosen.length) return notice("Choose at least one agent.", true);
@@ -74,7 +74,6 @@ window.roomAgents = (() => {
     .map(name => ({insert: `@${name} `, label: "@" + name, hint: "Connected agent"}));
 
   /* One line above the message box: listening, got the message, answering. */
-  const words = {answering: name => `@${name} is answering`, received: name => `@${name} got your message, no answer yet`};
   let timer = null;
   function watch(room) {
     clearTimeout(timer);
@@ -84,19 +83,16 @@ window.roomAgents = (() => {
       line = el("div", {id: "roomAgentsLine", class: "presence small mute", role: "status"});
       document.getElementById("roomComposer").before(line);
     }
-    const state = agent => agent.state in words ? [agent.state === "answering" ? "run" : "", words[agent.state](agent.agent)]
-      : agent.listening ? ["ok", ...(agent.state === "waiting" ? [`Sending to @${agent.agent}`] : [`@${agent.agent}`, " is listening"])]
-        : ["", `@${agent.agent} is not connected now${agent.state === "waiting" ? ". Your message waits in its inbox" : ""}`];
     async function look() {
       try {
         const [here, all] = await Promise.all([api(`/api/loom/presence/${room.id}`), api("/api/loom/presence")]);
         const asked = new Map(here.agents.map(item => [item.agent, item]));
-        const rows = room.agents.map(name => state(asked.get(name) || all.agents.find(item => item.agent === name) || {agent: name}));
+        const rows = room.agents.map(name => agentStatus.line(asked.get(name) || all.agents.find(item => item.agent === name) || {agent: name, status: "never"}));
         const text = JSON.stringify(rows);
         if (line.dataset.shown !== text) {
           line.dataset.shown = text;
-          line.replaceChildren(...rows.map(([look, text, rest]) => el("span", {class: "row"},
-            el("span", {class: `dot ${look}`, "aria-hidden": "true"}), el("span", {}, text, rest && el("span", {class: "calm"}, rest)))));
+          line.replaceChildren(...rows.map(([look, name, rest]) => el("span", {class: "row"},
+            agentStatus.dot(look), el("span", {}, name, el("span", {class: look === "ok" ? "calm" : undefined}, rest)))));
         }
       } catch { /* the Room itself reports a lost connection */ }
       if (window.currentArenaRoom?.()?.id === room.id) timer = setTimeout(look, 2000);

@@ -266,7 +266,7 @@ def test_messages_are_formatted_and_each_person_has_a_colour(page, arena):
     expect(message.locator('code').first).to_have_text('<= 2')
     assert 'line one\nline two' in message.inner_text() and '<id> stays' in message.inner_text()
     assert message.locator('img,script').count() == 0 and page.evaluate('window.bad') is None
-    assert message.locator('a').first.get_attribute('rel') == 'noopener noreferrer'
+    assert message.locator('.body a').first.get_attribute('rel') == 'noopener noreferrer'
     assert not (message.locator('a', has_text='bad').get_attribute('href') if message.locator('a', has_text='bad').count() else '')
     colour = "n => getComputedStyle(n.querySelector('.by b')).color"
     shades = {name: page.locator('.msg').filter(has=page.locator('.by b', has_text=name)).last.evaluate(colour) for name in ('@one', '@two', 'You')}

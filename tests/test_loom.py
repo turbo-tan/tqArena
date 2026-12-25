@@ -680,3 +680,46 @@ def test_the_human_writes_in_a_task_thread_opened_as_a_room(arena):
     empty = arena.post('/api/rooms', {}).json()['id']
     refused = arena.post(f'/api/rooms/{empty}/messages', {'content': 'hello'})
     assert refused.status_code == 422 and 'Add a person or a connected agent' in refused.text
+
+
+def ready_to_hand_in(arena, **card):
+    """A task in work, its number and its agent. No commit yet."""
+    rid, key = task_room(arena, **card), agent(arena, 'writer')['key']
+    ok(verb(arena, key, 'claim_task', task_id=rid))
+    ok(verb(arena, key, 'update_task', task_id=rid, plan='Write it', status='planned'))
+    ok(verb(arena, key, 'update_task', task_id=rid, status='building'))
+    return rid, key
+
+
+def test_a_task_without_code_is_handed_in_with_a_written_result(arena):
+    rid, key = ready_to_hand_in(arena)
+    refused = verb(arena, key, 'update_task', task_id=rid, status='gating')
+    assert refused.status_code == 409 and 'results' in refused.json()['error']['message']
+    ok(verb(arena, key, 'update_task', task_id=rid, results='The invitation is in the comments'))
+    assert verb(arena, key, 'send_task_for_review', task_id=rid).status_code == 409  # the check is still needed
+    ok(verb(arena, key, 'report_gate', task_id=rid, passed=True, summary='Read it twice'))
+    assert ok(verb(arena, key, 'send_task_for_review', task_id=rid))['state'] == 'review'
+    before = len(arena.get(f'/api/rooms/{rid}').json()['messages'])
+    for name, more in (('complete_task', {'result': 'done'}), ('update_task', {'status': 'done'})):
+        own = verb(arena, key, name, task_id=rid, **more)
+        assert own.status_code == 409 and 'Somebody else approves' in own.json()['error']['message']
+    assert len(arena.get(f'/api/rooms/{rid}').json()['messages']) == before
+    assert arena.put(f'/api/rooms/{rid}/task', {'state': 'done'}).json()['state'] == 'done'
+
+
+@pytest.mark.parametrize('code', [{'branch': 'fix/menu'}, {'worker_budget': {'tier': 2, 'steps': 8, 'tokens': 1024, 'seconds': 180}}])
+def test_a_task_with_code_keeps_the_commit_rule(arena, code):
+    rid, key = ready_to_hand_in(arena, **code)
+    ok(verb(arena, key, 'update_task', task_id=rid, results='It works'))
+    ok(verb(arena, key, 'report_gate', task_id=rid, passed=True, summary='12/12'))
+    assert verb(arena, key, 'update_task', task_id=rid, status='gating').status_code == 409
+    assert verb(arena, key, 'send_task_for_review', task_id=rid).status_code == 409
+    ok(verb(arena, key, 'update_task', task_id=rid, commit='abc123'))
+    assert ok(verb(arena, key, 'send_task_for_review', task_id=rid))['state'] == 'review'
+
+
+def test_a_linked_coding_session_counts_as_code():
+    from tq_arena.loom import transition_error
+    card = {'state': 'building', 'results': 'It works'}
+    assert transition_error(card, 'gating') is None
+    assert 'commit' in transition_error(card | {'coding_session': True}, 'gating')

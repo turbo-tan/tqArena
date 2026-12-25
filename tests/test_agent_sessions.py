@@ -1,4 +1,4 @@
-"""Old sessions of the coding apps: found by folder, readable, and copied into a chat without rights to change anything."""
+"""Session history of the coding apps: found by folder, readable, and copied into a chat without rights to change anything."""
 import json
 import sqlite3
 from types import SimpleNamespace
@@ -118,6 +118,7 @@ def test_members_other_folders_and_files_elsewhere_are_refused(client, tmp_path)
     assert get("", "/etc").status_code == 422
     client.member.append({"id": "someone"})
     assert [get("").status_code, get("/claude/claude-1").status_code] == [403, 403]
+    assert get("").json()["detail"] == "Session history needs the owner's account"
     assert client.http.post("/api/agent-sessions/claude/claude-1/continue", params={"folder": client.folder}).status_code == 403
 
 

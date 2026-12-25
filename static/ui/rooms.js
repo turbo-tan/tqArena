@@ -14,9 +14,14 @@
     el('roomPrompt').placeholder = current?.settings?.synthesis?.enabled ? 'Ask a question. The models draft separately, then improve one answer.' : smallScreen.matches ? 'Message the room' : 'Message the room, or @name to ask one person';
   }
   smallScreen.addEventListener('change', roomPlaceholder);
-  function latest(){const thread=el('roomThread');if(followRoom)thread.scrollTop=thread.scrollHeight;el('roomJump').hidden=followRoom||thread.scrollHeight<=thread.clientHeight+48;}
+  const STEPS=['system','synth_draft','synth_r1','synth_critic'];
+  const gapBelow=()=>{const t=el('roomThread');return t.scrollHeight-t.clientHeight-t.scrollTop;};
+  const view=arenaThread.attach(el('roomThread'),{moved:()=>{followRoom=gapBelow()<48;latest();}});
+  el('roomSetupToggle').before(arenaThread.button());
+  function jump(hidden){el('roomJump').hidden=hidden;if(!hidden)arenaThread.count(el('roomJump'),view.below());}
+  function latest(){const thread=el('roomThread');if(followRoom)thread.scrollTop=thread.scrollHeight;jump(followRoom||thread.scrollHeight<=thread.clientHeight+48);}
   // Only new text moves the thread to its end. A finger moves it a few pixels at a time: any move up stops the following.
-  let lastTop=0;el('roomThread').addEventListener('scroll',()=>{const t=el('roomThread'),gap=t.scrollHeight-t.clientHeight-t.scrollTop;followRoom=gap<2||t.scrollTop>=lastTop&&(followRoom||gap<48);lastTop=t.scrollTop;el('roomJump').hidden=followRoom||gap<=48;});
+  let lastTop=0;el('roomThread').addEventListener('scroll',()=>{const t=el('roomThread'),gap=t.scrollHeight-t.clientHeight-t.scrollTop;followRoom=gap<2||t.scrollTop>=lastTop&&(followRoom||gap<48);lastTop=t.scrollTop;jump(followRoom||gap<=48);});
   el('roomJump').onclick=()=>{followRoom=true;latest();};
   // Opening the settings or a growing message bar makes the thread smaller; the newest message stays in view.
   new ResizeObserver(()=>{if(el('roomThread').clientHeight)latest();}).observe(el('roomThread'));
@@ -28,22 +33,15 @@
   }
   el('roomPrompt').addEventListener('input',()=>{ui.fit(el('roomPrompt'));saveDraft(roomId,el('roomPrompt').value);updateActions();});
   for(const id of ['roomSpeakers','roomLimit','roomChair'])el(id).addEventListener('input',()=>{settingsDirty=true;el('roomSettingsHint').textContent='Unsaved settings';});
-  let savedCollapsed=[];try{const value=JSON.parse(localStorage.getItem('tqa.room.collapsed')||'[]');if(Array.isArray(value))savedCollapsed=value.filter(x=>typeof x==='string');}catch{}
-  const collapsed = new Set(savedCollapsed);
   let compact=localStorage.getItem('tqa.room.compact')==='true';
   function syncRoomMenu(){
     el('roomMenuDelete').disabled=el('roomDelete').disabled;
     el('roomMenuCompact').setAttribute('aria-checked',String(compact));
-    const nodes=[...el('roomThread').children],allCollapsed=nodes.length>0&&nodes.every(a=>a.classList.contains('is-collapsed'));
-    el('roomMenuCollapse').textContent=allCollapsed?'Expand all messages':'Collapse all messages';
   }
   window.syncRoomMenu=syncRoomMenu;
   const palette=[1,2,3,4,5,6].map(n=>'var(--person-'+n+')');
-  const agentColor=slug=>{const names=(current?.participants||[]).map(p=>p.slug);const i=names.indexOf(slug);return i<0?'var(--mute)':palette[i%palette.length];};
+  const agentColor=slug=>{const names=[...(current?.participants||[]).map(p=>p.slug),...(current?.agents||[])];const i=names.indexOf(slug);return i<0?'var(--mute)':palette[i%palette.length];};
   const collapseKey=m=>roomId+':'+(m.run_id||m.id);
-  function setCollapsed(a,value){a.classList.toggle('is-collapsed',value);const b=a.querySelector('.room-collapse');b.setAttribute('aria-expanded',String(!value));b.setAttribute('aria-label',(value?'Expand':'Collapse')+' message from '+a.dataset.author);}
-  function saveCollapsed(){localStorage.setItem('tqa.room.collapsed',JSON.stringify([...collapsed].slice(-2000)));}
-  function collapseLabel(){const nodes=[...el('roomThread').children];el('roomCollapseAll').textContent=nodes.length&&nodes.every(a=>a.classList.contains('is-collapsed'))?'Expand all':'Collapse all';syncRoomMenu();}
   function roomTab(t){document.querySelectorAll('[data-room-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.roomTab===t)));document.querySelectorAll('[data-room-pane]').forEach(p=>p.hidden=p.dataset.roomPane!==t);}
   function roomSheet(open,tab){el('roomSetup').hidden=!open;el('roomSheetBackdrop').hidden=!open;el('roomSetupToggle').setAttribute('aria-expanded',String(!!open));if(open&&tab)roomTab(tab);}
   function segSync(){document.querySelectorAll('[data-seg-target]').forEach(b=>b.setAttribute('aria-pressed',String(el(b.dataset.segTarget).value===b.dataset.segValue)));}
@@ -164,9 +162,8 @@
     const a = document.createElement('article'); a.className='room-message';a.dataset.kind=m.kind;a.dataset.messageId=m.id;a.dataset.author=m.author;a.dataset.collapseKey=collapseKey(m);a.style.setProperty('--agent-color',agentColor(m.author));
     const body=node('div','');body.className='room-body'+(m.kind==='human'||m.kind==='synth_summary'?'':' md');
     a.roomSignature=JSON.stringify(m);a.roomContent=m.content||'';
-    let previewText=a.roomContent.replace(/\s+/g,' ').slice(0,180);
     if(m.kind==='human')body.textContent=a.roomContent;
-    else if(m.kind==='synth_summary')previewText=renderSynthSummary(body,a.roomContent);
+    else if(m.kind==='synth_summary')renderSynthSummary(body,a.roomContent);
     else {
       renderMd(body,a.roomContent,null,{...m,askAuthor:text=>{setDraft('@'+m.author+' '+text);return run(()=>sendRoom(true))();}},m.status!=='running');
       if(m.status==='completed')renderRoomSvg(body);
@@ -183,17 +180,16 @@
         }
       }
     }
-    const header=node('div','');header.className='room-message-header';const toggle=ui.el('button',{class:'icon ghost room-collapse',icon:'next'});
+    const header=node('div','');header.className='room-message-header';
     const authorLabel=m.kind==='synth_summary'?'Draft and improve':m.kind==='human'?'You':m.kind==='system'?'Room':shownName(m.author);
     header.append(node('b',authorLabel));
     const badgeMap={synth_draft:['Separate draft','draft'],synth_r1:['First version','chair'],synth_critic:['Critic','critic'],merge:['Summary','final']};
     if(badgeMap[m.kind]){const b=node('span',badgeMap[m.kind][0]);b.className='synth-badge '+badgeMap[m.kind][1];header.append(b);}
     const copy=ui.iconButton('copy','Copy message',()=>action(async()=>{await copyText(a.roomContent);notice('Message copied.');}),{class:'room-copy'});
     copy.hidden=m.status==='running'||!a.roomContent.trim()||m.kind==='synth_summary';
-    header.append(copy,toggle);
-    const preview=node('div',previewText);preview.className='room-preview';
-    a.append(header,body,preview);for(const attachment of m.attachments||[]){const link=node('a',attachment.source_title||attachment.name||'Attachment');link.href=attachment.source_url||attachment.url||('/api/attachments/'+encodeURIComponent(attachment.id));link.target='_blank';link.rel='noopener noreferrer';link.className='attachment-download';link.title=attachment.source_url||attachment.name||'';body.append(link);}setCollapsed(a,collapsed.has(a.dataset.collapseKey));
-    toggle.onclick=()=>{const key=a.dataset.collapseKey;if(collapsed.has(key))collapsed.delete(key);else collapsed.add(key);setCollapsed(a,collapsed.has(key));saveCollapsed();collapseLabel();};
+    if(m.created)header.append(arenaThread.stamp(m,arenaThread.time(m.created),'/?room='+roomId));
+    header.append(copy);
+    a.append(header,body);for(const attachment of m.attachments||[]){const link=node('a',attachment.source_title||attachment.name||'Attachment');link.href=attachment.source_url||attachment.url||('/api/attachments/'+encodeURIComponent(attachment.id));link.target='_blank';link.rel='noopener noreferrer';link.className='attachment-download';link.title=attachment.source_url||attachment.name||'';body.append(link);}
     if ((m.error || m.status === 'failed') && m.author && m.kind !== 'human') a.append(roomErrorBlock(m));
     else if (m.status === 'interrupted' || m.error) {
       const note = node('small', m.error || 'Interrupted');
@@ -279,8 +275,11 @@
     current=r;
     const existing=new Map([...thread.children].map(a=>[a.dataset.messageId,a]));
     const articles=r.messages.map(m=>{const a=existing.get(m.id);return !switched&&m.status!=='running'&&a?.roomSignature===JSON.stringify(m)?a:article(m);});
-    const wantedArticles=new Set(articles);for(const a of [...thread.children])if(!wantedArticles.has(a))a.remove();
-    articles.forEach((a,i)=>{if(thread.children[i]!==a)thread.insertBefore(a,thread.children[i]||null);});
+    if(switched)view.begin(arenaSwitcher.readTo(r.id));
+    view.draw(r.messages.map((m,i)=>({id:m.id,seq:m.seq,at:m.created,node:articles[i],name:m.kind==='human'?'You':m.kind==='system'?'Room':shownName(m.author),
+      colour:m.kind==='human'?'var(--text)':agentColor(m.author),text:m.kind==='synth_summary'?'The answer is ready.':m.content||(m.error?'could not answer':''),
+      mine:m.kind==='human',step:STEPS.includes(m.kind),live:m.status==='running'})));
+    arenaSwitcher.seen(r.id,Math.max(0,...r.messages.filter(m=>m.content).map(m=>m.seq)));
     live.clear();r.messages.forEach((m,i)=>{if(m.status==='running'&&m.run_id)live.set(m.run_id,articles[i]);});
     const members=el('roomMembers'), existingMembers=new Map([...members.children].map(n=>[n.dataset.slug,n]));
     const wanted=new Set(r.participants.map(p=>p.slug));
@@ -288,7 +287,6 @@
     const failing=new Set();for(const m of r.messages||[])if(m.author&&m.kind!=='human'){if(m.status==='failed')failing.add(m.author);else if(m.status==='completed')failing.delete(m.author);}
     r.participants.forEach((p,i)=>{const n=existingMembers.get(p.slug)||node('span','');n.classList.toggle('failing',failing.has(p.slug));n.title=failing.has(p.slug)?'@'+p.slug+' could not answer last time':'';n.dataset.slug=p.slug;n.textContent='@'+p.slug+' / '+(p.card.family||p.role||'model')+(p.muted?' (paused)':'');n.style.setProperty('--agent-color',agentColor(p.slug));if(members.children[i]!==n)members.insertBefore(n,members.children[i]||null);});
     applyCompact();
-    collapseLabel();
     const pendingChair=el('roomChair').value;el('roomChair').replaceChildren(new Option('The first person','auto'),...r.participants.map(p=>new Option('@'+p.slug,p.slug)));if(settingsDirty&&!switched&&[...el('roomChair').options].some(o=>o.value===pendingChair))el('roomChair').value=pendingChair;
     const pendingCritic=el('roomSynthCritic').value;el('roomSynthCritic').replaceChildren(new Option('Chosen for you','auto'),...r.participants.map(p=>new Option('@'+p.slug,p.slug)));if(settingsDirty&&!switched&&[...el('roomSynthCritic').options].some(o=>o.value===pendingCritic))el('roomSynthCritic').value=pendingCritic;
     const syn=r.settings.synthesis||{};
@@ -297,7 +295,11 @@
     roomPlaceholder();
     segSync();el('roomSummary').textContent=roomSummaryText(r);renderPeople(r);renderCrewPane(r,switched);renderCrewBar(r);renderRoomStart(r);roomAgents.watch(r);
     el('roomDelete').disabled=r.running;status(r.running?'Working...':'Ready');updateActions();
-    if(!followRoom)thread.scrollTop=oldTop;latest();syncRoomMenu();
+    if(!followRoom)thread.scrollTop=oldTop;latest();
+    // Something new since the last visit: start there, not at the end.
+    const fresh=switched&&thread.querySelector('.tv-new'),above=fresh?fresh.getBoundingClientRect().top-thread.getBoundingClientRect().top:0;
+    if(above<0){thread.scrollTop+=above-12;followRoom=false;latest();}
+syncRoomMenu();
     arenaShell.sync();
     if(switched){window.placePreview?.();arenaShell.refresh();}
   }
@@ -307,7 +309,7 @@
   async function connect() {
     const token=++generation;if(socket)socket.close();
     if(!roomId){current=null;renderedRoomId='';roomDraftAttachments=[];renderRoomAttachments();el('roomThread').replaceChildren(ui.empty('In a Room, several models and agents share one discussion with you.',ui.el('button',{class:'pri',icon:'plus',onclick:()=>el('roomNew').click()},'New room')));el('roomMembers').replaceChildren();el('roomPrompt').value='';roomSheet(false);for(const id of ['roomSend','roomMerge','roomStop','roomSave','roomDelete','roomAttachFiles','roomAttachLink'])el(id).disabled=true;status('');syncRoomMenu();arenaShell.sync();return;}
-    await refresh();await why();
+    arenaShell.roomAddress(roomId);await refresh();await why();
     if(token!==generation||!enabled)return;
     socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/api/rooms/'+roomId+'/ws');
     socket.onmessage=event=>{
@@ -318,7 +320,7 @@
       if(['content','reasoning','tool_call','tool_result'].includes(e.type)){
         const saved=current?.messages.find(m=>m.run_id===e.run_id);if(saved&&saved.status!=='running')return;
         let a=live.get(e.run_id)||[...el('roomThread').children].find(n=>n.dataset.collapseKey===roomId+':'+e.run_id);if(!a){a=article({id:e.run_id,kind:e.kind||'model',author:e.participant,content:''});el('roomThread').append(a);}live.set(e.run_id,a);
-        if(e.type==='content'){a.roomContent+=e.text;renderMd(a.children[1],a.roomContent,null,null,false);a.querySelector('.room-preview').textContent=a.roomContent.replace(/\s+/g,' ').slice(0,180);}
+        if(e.type==='content'){a.roomContent+=e.text;renderMd(a.children[1],a.roomContent,null,null,false);}
         else if(e.type==='reasoning'){let d=[...a.children].find(n=>n.querySelector('.room-reasoning'));if(!d){d=document.createElement('details');const r=node('div','');r.className='room-reasoning';d.append(node('summary','Thinking'),r);a.append(d);}d.children[1].textContent+=e.text;}
         else{const old=[...a.querySelectorAll(':scope > .toolc')].find(n=>n.dataset.toolId===e.id);if(old)old.remove();toolBlock(a,e);status(e.participant+(e.type==='tool_call'?' is using ':' used ')+profiles.callName(e.name));}
         latest();return;
@@ -351,9 +353,10 @@
     el('roomStartAction').onclick = step[2];
   }
   async function lists() {
-    const [{rooms}] = await Promise.all([request('/api/rooms'), profiles.refresh()]);
+    const [{conversations}] = await Promise.all([request('/api/conversations'), profiles.refresh()]);
+    const rooms = conversations.filter(item => item.kind !== 'dm');
     el('roomList').replaceChildren(...rooms.map(room => new Option(arenaShell.roomTitle(room), room.id)));
-    if (!rooms.some(room => room.id === roomId)) roomId = rooms[0]?.id || '';
+    if (!conversations.some(room => room.id && room.id === roomId)) roomId = rooms.find(room => room.kind === 'room')?.id || '';
     el('roomList').value = roomId;
   }
   const newRoom=()=>people.start(current?.participants.length>1?'room':'new');
@@ -363,7 +366,6 @@
   el('roomMenuSettings').onclick=()=>roomSheet(true);
   el('roomMenuDelete').onclick=()=>action(()=>window.deleteArenaRoom(roomId));
   el('roomMenuCompact').onclick=()=>{compact=!compact;localStorage.setItem('tqa.room.compact',String(compact));applyCompact();};
-  el('roomMenuCollapse').onclick=()=>el('roomCollapseAll').click();
   el('roomNew').onclick=newRoom;
   el('roomQuickAdd').onclick=el('roomPeopleAdd').onclick=()=>people.person();
   el('roomAttachFiles').onclick=()=>el('roomFileInput').click();
@@ -383,7 +385,7 @@
     await arenaShell.refresh();
   };
   el('roomDelete').onclick=run(()=>window.deleteArenaRoom(roomId));
-  el('roomList').onchange=run(async()=>{roomId=el('roomList').value;localStorage.setItem('tqa.room.id',roomId);await connect();});
+  el('roomList').onchange=run(()=>window.openArenaRoom(el('roomList').value));
   el('roomSetupToggle').onclick=()=>roomSheet(el('roomSetup').hidden);
   el('roomSheetClose').onclick=()=>roomSheet(false);el('roomSheetBackdrop').onclick=()=>roomSheet(false);
   el('roomSetup').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();roomSheet(false);el('roomSetupToggle').focus();}});
@@ -394,7 +396,6 @@
   for(const id of ['roomSynthEnabled','roomSynthDrafts','roomSynthCritic','roomSynthAdaptive','roomSynthAnonymize'])el(id).onchange=()=>el('roomSave').click();
   el('roomLoopToggle').onclick=()=>{el('roomSynthEnabled').checked=!el('roomSynthEnabled').checked;el('roomSave').click();};
   el('roomCompact').onclick=()=>{compact=!compact;localStorage.setItem('tqa.room.compact',String(compact));applyCompact();};
-  el('roomCollapseAll').onclick=()=>{const nodes=[...el('roomThread').children],close=nodes.some(a=>!a.classList.contains('is-collapsed'));nodes.forEach(a=>{if(close)collapsed.add(a.dataset.collapseKey);else collapsed.delete(a.dataset.collapseKey);setCollapsed(a,close);});el('roomCollapseAll').textContent=close?'Expand all':'Collapse all';saveCollapsed();syncRoomMenu();};
   const setupMsg=(text,ok)=>{el('roomSetupMsg').textContent=text;el('roomSetupMsg').classList.toggle('ok',Boolean(ok));};
   const setupRun=fn=>async()=>{setupMsg('');try{await fn();}catch(e){setupMsg(e.message);}};
   el('roomSave').onclick=run(async()=>{const id=roomId;settingsSaving=true;settingsDirty=true;updateActions();el('roomSettingsHint').textContent='Saving settings...';try{await request('/api/rooms/'+id+'/settings','PATCH',{speakers:Number(el('roomSpeakers').value),reply_limit:Number(el('roomLimit').value),chair:el('roomChair').value,synthesis:{enabled:el('roomSynthEnabled').checked,drafts:Number(el('roomSynthDrafts').value)||3,adaptive_r2:el('roomSynthAdaptive').checked,anonymize:el('roomSynthAnonymize').checked,critic:el('roomSynthCritic').value||'auto'}});if(roomId===id){settingsDirty=false;await refresh();if(roomId===id)el('roomSettingsHint').textContent='Settings saved';}}catch(e){if(roomId===id)el('roomSettingsHint').textContent='Unsaved settings';throw e;}finally{settingsSaving=false;updateActions();}});
@@ -483,7 +484,7 @@
   window.openArenaRoom=async id=>{
     const same=enabled&&roomId===id;
     roomId=id;localStorage.setItem('tqa.room.id',id);
-    if(!enabled){enabled=true;arenaShell.go('room');enabled=true;}
+    if(!enabled){enabled=true;arenaShell.go('room',{room:id});enabled=true;}else arenaShell.roomAddress(id,true);
     if(!same){await window.arenaAuthReady;await lists();await connect();}
     arenaShell.sync();
     await arenaShell.refresh();

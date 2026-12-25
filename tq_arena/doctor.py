@@ -62,7 +62,7 @@ def data(folder):
     return rows
 
 
-def models(vault, load_config):
+def models(vault, load_config, examples=()):
     if vault.configured and not vault.unlocked:
         return [(HINT, "The models are not checked: the settings are locked with your password", "Look at Settings > Connections in tqArena.")]
     engines = load_config().get("engines", [])
@@ -74,8 +74,10 @@ def models(vault, load_config):
             fetch(engine["base_url"].rstrip("/") + "/models", engine.get("api_key"))
             rows.append((OK, f"Model {engine['name']} answers", ""))
         except (OSError, ValueError) as exc:
+            if engine in examples:  # nobody connected it: it comes with every new configuration, and the page hides it too
+                continue
             rows.append((HINT, f"Model {engine['name']} does not answer: {why(exc)}", f"Start its server ({engine['base_url']}), or remove it in Settings > Connections."))
-    return rows
+    return rows or [(HINT, "No model is connected yet", "Open tqArena and connect one, or run tqarena setup.")]
 
 
 def hook_commands(app, home):
@@ -104,7 +106,7 @@ def agents(home):
             rows.append((BAD, f"The settings file of {label} is damaged", f"Repair {home / HOOK_FILES[app]}. A copy from before the setup ends in .before-tqarena."))
             continue
         if not commands and shutil.which(binary):
-            rows.append((HINT, f"{label} is on this computer, but does not hear tqArena", "Add it under Tasks > Agents and run the line you get there."))
+            rows.append((HINT, f"{label} is on this computer, but does not hear tqArena", "To give it tasks: switch on Tasks and agents in Add-ins, then Tasks > Agents > Add an agent."))
         for command in commands:
             words = shlex.split(command)
             url, key = words[words.index("--url") + 1].rstrip("/"), Path(words[words.index("--key-file") + 1])
@@ -139,7 +141,7 @@ def cli(server, argv):
     parser.add_argument("--url", default=running(server.DATA) or "http://127.0.0.1:7860", help="address of tqArena (default: the one that runs on this data folder)")
     parser.add_argument("--backups", type=Path, help="folder with your backup files (*.tgz), to check their age")
     args = parser.parse_args(argv)
-    rows = [program(args.url.rstrip("/")), *data(server.DATA), *models(server.vault, server.load_config), *agents(Path.home()), *backup(args.backups)]
+    rows = [program(args.url.rstrip("/")), *data(server.DATA), *models(server.vault, server.load_config, server.DEFAULT_CONFIG["engines"]), *agents(Path.home()), *backup(args.backups)]
     for state, text, repair in rows:
         print(f"{state:>7}  {text}" + (f"\n         -> {repair}" if repair else ""))
     bad = sum(state == BAD for state, _, _ in rows)

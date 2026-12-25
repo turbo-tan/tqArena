@@ -306,3 +306,61 @@ def test_no_login_owner_executes_only_from_this_machine(tmp_path):
         assert ok.status_code == 200 and ok.json()['cell']['outputs'][0]['data']['text/plain'] == '42'
     finally:
         stop(proc)
+
+
+OWNER_TEXT = 'Show top 50 stocks data in size in s&p'
+
+
+def test_a_request_in_a_code_cell_is_not_run_but_offered_to_the_model(arena):
+    with httpx.Client(base_url=arena.url, timeout=120) as c:
+        add_engines(c, MOCK_CHAT)
+        nb = c.post('/api/notebooks', json={'name': 'Words'}).json()
+        nid, cid = nb['id'], nb['cells'][0]['id']
+        cell_url = f'/api/notebooks/{nid}/cells/{cid}'
+        ran = c.post(cell_url + '/run', json={'source': OWNER_TEXT}).json()
+        assert (ran['cell']['status'], ran['cell']['outputs'], ran['cell']['source']) == ('request', [], OWNER_TEXT)
+        assert ran['kernel']['state'] == 'stopped'  # nothing was started for it
+        asked = c.post(cell_url + '/ask', json={'text': OWNER_TEXT, 'engine_id': 'chat'}).json()
+        assert asked['code'] and asked['chat'][0]['content'] == OWNER_TEXT
+        cell = c.get(f'/api/notebooks/{nid}').json()['cells'][0]
+        assert cell['source'] == OWNER_TEXT and cell['status'] == 'request'  # only a proposal so far
+        forced = c.post(cell_url + '/run', json={'as_python': True}).json()['cell']
+        assert forced['status'] == 'error' and forced['outputs'][0]['ename'] == 'SyntaxError'
+        typo = c.post(cell_url + '/run', json={'source': 'for i in range(3) print(i)'}).json()['cell']
+        assert typo['status'] == 'error' and typo['outputs'][0]['ename'] == 'SyntaxError'
+        c.post(cell_url + '/run', json={'source': OWNER_TEXT})
+        assert c.patch(cell_url, json={'source': OWNER_TEXT}).json()['status'] == 'request'
+        assert c.patch(cell_url, json={'source': 'x = 1'}).json()['status'] == 'idle'
+
+
+def test_the_request_in_the_cell_is_not_sent_as_its_code(arena, engine):
+    with httpx.Client(base_url=arena.url, timeout=60) as c:
+        nb = c.post('/api/notebooks', json={'name': 'Words'}).json()
+        nid, cid = nb['id'], nb['cells'][0]['id']
+        c.patch(f'/api/notebooks/{nid}/cells/{cid}', json={'source': OWNER_TEXT})
+        assert c.post(f'/api/notebooks/{nid}/cells/{cid}/ask', json={'text': OWNER_TEXT, 'engine_id': 'fixture'}).status_code == 200
+        assert engine.requests[-1]['body']['messages'][-1]['content'] == 'This cell is empty.\n\nRequest: ' + OWNER_TEXT
+
+
+def test_a_model_that_does_not_answer_names_the_ones_that_do(arena, engine):
+    from conftest import free_port
+    down = [{'id': name, 'name': name.title(), 'kind': 'tqllm', 'base_url': f'http://127.0.0.1:{free_port()}/v1', 'model': 'm'} for name in ('down', 'also-down')]
+    with httpx.Client(base_url=arena.url, timeout=60) as c:
+        add_engines(c, *down, MOCK_CHAT, HOSTED)
+        nb = c.post('/api/notebooks', json={'name': 'Down'}).json()
+        nid, cid = nb['id'], nb['cells'][0]['id']
+        before = len(engine.model_requests)
+
+        def ask(engine_id):
+            return c.post(f'/api/notebooks/{nid}/cells/{cid}/ask', json={'text': OWNER_TEXT, 'engine_id': engine_id})
+        assert ask('chat').status_code == 200 and len(engine.model_requests) == before  # others are only asked after a failure
+        failed = ask('down')
+        assert failed.status_code == 502
+        detail = failed.json()['detail']
+        assert detail['message'] == f"Down did not answer at {down[0]['base_url']}. Is it running?"
+        assert [e['id'] for e in detail['others']] == ['fixture', 'chat']  # not the one that is down, not the hosted one
+        assert len(engine.requests) == 0 and c.get(f'/api/notebooks/{nid}').json()['engine_id'] is None  # nothing was switched
+        engine.offline = True
+        add_engines(c, *down, HOSTED)
+        detail = ask('down').json()['detail']
+        assert detail['others'] == [] and 'No other local model answers now.' in detail['message']

@@ -7,6 +7,8 @@
   const OPEN = "tqa.notebook.open", CREDITS = "tqa.notebook.credits";
   const STATE = {idle: ["ready", "Ready"], busy: ["setup", "Running"], stopped: ["off", "Stopped"]};
   const running = new Set(), editing = new Set(), asking = new Set();
+  const unanswered = new Map();  // cell id -> the question that no model answered, with the models that answer now
+  const REQUEST = "This is a request, not Python code.";
   let csrf = "", notebook = null, engines = [], watching;
 
   async function api(path, method = "GET", data) {
@@ -16,7 +18,7 @@
     const text = await response.text();
     let value = null;
     try { value = text ? JSON.parse(text) : null; } catch { value = {detail: text}; }
-    if (!response.ok) throw new Error(value?.detail?.message || value?.detail || `The server answered with error ${response.status}.`);
+    if (!response.ok) throw Object.assign(new Error(value?.detail?.message || value?.detail || `The server answered with error ${response.status}.`), {others: value?.detail?.others});
     return value;
   }
   const call = (rest = "", method, data) => api(`notebooks/${notebook.id}${rest}`, method, data);
@@ -48,7 +50,7 @@
   const open = act(async id => {
     if (!engines.length) engines = (await api("notebooks")).engines;
     notebook = await api("notebooks/" + id);
-    running.clear(); editing.clear(); asking.clear();
+    running.clear(); editing.clear(); asking.clear(); unanswered.clear();
     sessionStorage.setItem(OPEN, id);
     $("#home").hidden = true;
     $("#editor").hidden = false;
@@ -113,7 +115,11 @@
     const size = () => { field.rows = Math.min(30, Math.max(2, field.value.split("\n").length)); };
     field.value = cell.source;
     size();
-    field.oninput = size;
+    field.oninput = () => {
+      size();
+      const node = nodeOf(cell.id), now = cellOf(cell.id);
+      if (now.status === "request") { now.status = node.dataset.status = "idle"; $(".request", node)?.remove(); }  // the words changed
+    };
     field.onchange = () => saveSource(cell.id);
     field.onkeydown = event => {
       if (event.key === "Enter" && event.shiftKey) { event.preventDefault(); run(cell.id); }
@@ -138,7 +144,23 @@
       view ? markdown("text-view", cell.source) : codeField(cell, index),
       el("div", {class: "cell-bar"}, main, ask, more,
         code && el("small", {class: "help"}, busy ? "Running" : failed ? "Failed" : cell.execution_count ? `Run ${cell.execution_count}` : "")),
-      code && drawOutputs(cell), drawAsk(cell));
+      code && drawOutputs(cell), unanswered.has(cell.id) ? drawUnanswered(cell.id) : code && !busy && cell.status === "request" && drawRequest(cell.id), drawAsk(cell));
+  }
+  // Plain words in a code cell. The words stay in the cell until the proposed code is used.
+  function drawRequest(id) {
+    const write = el("button", {class: "pri", icon: "edit", onclick: () => question(id, "ask", write, true)}, "Write the code");
+    return el("div", {class: "stack request", role: "status"}, el("b", {}, REQUEST),
+      el("div", {class: "row"}, write, el("button", {onclick: () => run(id, true)}, "Run it as Python anyway")));
+  }
+  function drawUnanswered(id) {
+    const {message, others, mode, fromCell} = unanswered.get(id);
+    const again = button => question(id, mode, button, fromCell);
+    return el("div", {class: "error-box unanswered", role: "alert"}, el("p", {}, message),
+      el("div", {class: "row"}, others.map(other => el("button", {onclick: act(async event => {
+        const button = event.currentTarget;
+        await useModel(other.id);
+        await again(button);
+      })}, `Use ${other.name} instead`)), el("button", {icon: "retry", onclick: event => again(event.currentTarget)}, "Try again")));
   }
   function cellMenu(cell, index) {
     const code = cell.kind === "code";
@@ -175,16 +197,17 @@
     return box;
   }
 
-  const run = act(async id => {
+  const run = act(async (id, asPython) => {
     const cell = cellOf(id), source = sourceOf(id);
     if (cell.kind !== "code") { editing.delete(id); return patch(id, {source}); }
     if (running.has(id)) return;
     const from = notebook.id;
     running.add(id);
+    unanswered.delete(id);
     redraw({...cell, source});
     showKernel(notebook.kernel);
     let result = null, error = null;
-    try { result = await call(`/cells/${id}/run`, "POST", {source}); } catch (reason) { error = reason; }
+    try { result = await call(`/cells/${id}/run`, "POST", {source, as_python: asPython === true}); } catch (reason) { error = reason; }
     if (notebook?.id !== from) return;  // another notebook was opened meanwhile
     running.delete(id);
     redraw(result?.cell || {...cell, source});
@@ -199,9 +222,9 @@
       if (cell.kind !== "code") continue;
       const result = await run(cell.id);
       if (notebook?.id !== id) return;
-      if (!result || result.status === "error") {
+      if (!result || result.status === "error" || result.status === "request") {
         nodeOf(cell.id)?.scrollIntoView({block: "center"});
-        return result && notice("A cell stopped with an error. The cells after it did not run.", true);
+        return result && notice(`${result.status === "request" ? REQUEST : "A cell stopped with an error."} The cells after it did not run.`, true);
       }
     }
     notice("All cells ran.");
@@ -232,6 +255,8 @@
       placeholder: cell.source.trim() ? "What should change?" : "What should this cell do?"});
     const send = el("button", {class: "pri", onclick: () => question(cell.id, "ask", send)}, cell.source.trim() ? "Change" : "Write it");
     const explain = el("button", {onclick: () => question(cell.id, "explain", explain)}, "Explain");
+    const waiting = unanswered.get(cell.id);
+    if (waiting && !waiting.fromCell) input.value = waiting.text;
     input.onkeydown = event => { if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); send.click(); } };
     return el("div", {class: "stack ask", hidden: !asking.has(cell.id) && !cell.chat.length},
       cell.chat.length ? el("details", {class: "fold history"}, el("summary", {}, `Questions and answers (${cell.chat.filter(message => message.role === "user").length || cell.chat.length})`),
@@ -252,15 +277,36 @@
     if (asking.has(id)) $(".ask input", fresh).focus();
     else $('[data-icon="chat"]', fresh).focus();
   }
-  const question = act(async (id, mode, button) => {
-    const input = $(".ask input", nodeOf(id)), text = mode === "fix" ? "" : input.value.trim(), from = notebook.id;
-    if (mode === "ask" && !text) { input.focus(); return; }
+  const useModel = async id => {
+    const open = notebook, before = open.engine_id;
+    open.engine_id = id;  // counts at once: a question asked right after the choice goes to this model
+    try { await call("", "PATCH", {engine_id: id}); } catch (error) { open.engine_id = before; throw error; }
+  };
+  // fromCell: the cell itself holds the request, not the field of Ask.
+  const question = act(async (id, mode, button, fromCell = false) => {
+    const input = $(".ask input", nodeOf(id)), from = notebook.id;
+    const text = mode === "fix" ? "" : (fromCell ? sourceOf(id) : input.value).trim();
+    if (mode === "ask" && !text) { if (!fromCell) input.focus(); return; }
     await saveSource(id);
-    const answer = await ui.busy(button, mode === "explain" ? "Reading" : "Writing", () => call(`/cells/${id}/ask`, "POST", {text, mode, engine_id: notebook.engine_id || undefined}));
+    const beside = [...button.parentElement.children].filter(node => node !== button && node.matches("button"));
+    let answer;
+    try {
+      beside.forEach(node => { node.disabled = true; });
+      answer = await ui.busy(button, mode === "explain" ? "Reading" : "Writing", () => call(`/cells/${id}/ask`, "POST", {text, mode, engine_id: notebook.engine_id || undefined}));
+    } catch (error) {
+      if (!error.others || notebook?.id !== from || !cellOf(id)) throw error;
+      unanswered.set(id, {message: error.message, others: error.others, mode, fromCell, text});
+      const box = $(".unanswered", redraw({...cellOf(id), source: sourceOf(id)}));
+      if (document.activeElement === document.body) $("button:last-child", box).focus({preventScroll: true});  // the pressed button is gone
+      box.scrollIntoView({block: "nearest"});
+      return;
+    } finally { beside.forEach(node => { node.disabled = false; }); }
     if (notebook?.id !== from || !cellOf(id) || !answer) return;
+    unanswered.delete(id);
     input.value = "";
     asking.add(id);
-    const node = redraw({...cellOf(id), source: sourceOf(id), chat: answer.chat});
+    const status = fromCell && answer.code ? "idle" : cellOf(id).status;  // the proposal takes the place of the question
+    const node = redraw({...cellOf(id), source: sourceOf(id), chat: answer.chat, status});
     if (answer.code && mode !== "explain") return propose(id, answer.code);
     $(".history", node).open = true;
     const answers = $(".answers", node);
@@ -312,10 +358,7 @@
       {label: "Turn off", icon: "stop", help: "Frees the memory; the next run starts it again", disabled: notebook.kernel.state === "stopped", run: () => kernel("shutdown")},
       "line",
       {title: engines.length ? "Model for Ask" : "Ask needs a local model. Add one under Settings, Connections."},
-      ...engines.map(engine => ({label: engine.name, help: engine.model, checked: engine.id === chosen, run: act(async () => {
-        await call("", "PATCH", {engine_id: engine.id});
-        notebook.engine_id = engine.id;
-      })})),
+      ...engines.map(engine => ({label: engine.name, help: engine.model, checked: engine.id === chosen, run: act(() => useModel(engine.id))})),
       "line",
       {label: "Export PDF", icon: "download", help: "Text, results and pictures, without the code", run: exportPdf},
       el("label", {role: "menuitemcheckbox", "aria-checked": String(credits()), tabindex: "-1"}, el("span", {}, "Name the models in the PDF"),

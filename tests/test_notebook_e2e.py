@@ -184,3 +184,117 @@ def test_notebook_cell_menu_stop_and_fix(page, arena):
     cell_menu(2, 'Delete')
     page.get_by_role('alertdialog').get_by_role('button', name='Delete cell').click()
     expect(page.locator('.cell')).to_have_count(1)
+
+
+OWNER_TEXT = 'Show top 50 stocks data in size in s&p'
+WIDTHS = pytest.mark.parametrize('width', [390, 1280])
+
+
+def fits(page, name):
+    """Nothing is wider than the screen. A picture is kept for the eye."""
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    for button in page.locator('.request button, .unanswered button').all():
+        box = button.bounding_box()
+        assert box['x'] >= 0 and box['x'] + box['width'] <= page.viewport_size['width']
+    out = Path(os.environ.get('ARENA_TEST_ARTIFACTS', 'test-results'))
+    out.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(out / f'{name}-{page.viewport_size["width"]}.png'))
+
+
+def new_notebook(page, arena, engines, width):
+    config = arena.get('/api/config').json()
+    config['engines'] = engines
+    assert arena.put('/api/config', config).status_code == 200
+    page.set_viewport_size({'width': width, 'height': 844})
+    page.goto(arena.url + '/notebook')
+    page.get_by_role('button', name='New notebook').click()
+    expect(page.locator('.cell')).to_have_count(1)
+    return page.locator('.cell').first
+
+
+def saved(arena):
+    return arena.get('/api/notebooks/' + arena.get('/api/notebooks').json()['notebooks'][0]['id']).json()
+
+
+MOCK = {'id': 'chat', 'name': 'Mock chat', 'kind': 'test', 'base_url': 'mock', 'model': 'mock-tqllm'}
+
+
+@WIDTHS
+def test_plain_words_in_a_code_cell_become_a_request(page, arena, width):
+    cell = new_notebook(page, arena, [MOCK], width)
+    cell.locator('textarea').fill(OWNER_TEXT)
+    cell.get_by_role('button', name='Run', exact=True).click()
+    request = cell.locator('.request')
+    expect(request).to_contain_text('This is a request, not Python code.')
+    expect(cell.locator('.error-box')).to_have_count(0)
+    fits(page, 'notebook-request')
+    page.locator('.add-row [data-add=code]').click()
+    page.locator('.cell').nth(1).locator('textarea').fill('print("second")')
+    page.locator('#runAll').click()
+    expect(page.locator('#notice')).to_contain_text('This is a request, not Python code. The cells after it did not run.')
+    expect(page.locator('.cell').nth(1).locator('.outputs pre')).to_have_count(0)
+    page.reload()
+    expect(request).to_be_visible()
+
+    request.get_by_role('button', name='Run it as Python anyway').click()
+    expect(cell.locator('.error-box')).to_contain_text('SyntaxError', timeout=60000)
+    cell.get_by_role('button', name='Run', exact=True).click()
+    request.get_by_role('button', name='Write the code').click()
+    proposal = cell.get_by_role('group', name='Proposed code')
+    expect(proposal).to_be_visible()
+    expect(request).to_have_count(0)
+    expect(cell.locator('textarea')).to_have_value(OWNER_TEXT)
+    assert saved(arena)['cells'][0]['status'] == 'request'  # proposed, not run
+    proposal.get_by_role('button', name='Use this code').click()
+    expect(cell.locator('textarea')).not_to_have_value(OWNER_TEXT)
+    expect(cell.locator('.history summary')).to_have_text('Questions and answers (1)')
+
+    cell.locator('textarea').fill('show me the first rows')
+    cell.get_by_role('button', name='Run', exact=True).click()
+    expect(request).to_be_visible()
+    cell.locator('textarea').fill('for i in range(3) print(i)')  # new text: the old question about it goes
+    expect(request).to_have_count(0)
+    cell.get_by_role('button', name='Run', exact=True).click()
+    expect(cell.locator('.error-box')).to_contain_text('SyntaxError')
+
+
+@WIDTHS
+def test_another_model_is_offered_when_the_chosen_one_does_not_answer(page, arena, engine, width):
+    from conftest import free_port
+    down = {'id': 'down', 'name': 'Down', 'kind': 'tqllm', 'base_url': f'http://127.0.0.1:{free_port()}/v1', 'model': 'm'}
+    late = {'id': 'late', 'name': 'A model with a rather long name of its own on the other computer', 'kind': 'openai', 'base_url': engine.url, 'model': 'fixture-model'}
+    engine.offline = True
+    cell = new_notebook(page, arena, [down, late], width)
+    cell.locator('textarea').fill(OWNER_TEXT)
+    cell.get_by_role('button', name='Run', exact=True).click()
+    cell.get_by_role('button', name='Write the code').click()
+    box = cell.locator('.unanswered')
+    expect(box).to_contain_text('Down did not answer at')
+    expect(box).to_contain_text('No other local model answers now.')
+    expect(box.get_by_role('button')).to_have_text(['Try again'])
+    expect(page.locator('#notice')).to_be_hidden()
+    expect(cell.locator('textarea')).to_have_value(OWNER_TEXT)
+    engine.offline = False
+    box.get_by_role('button', name='Try again').click()
+    expect(box.get_by_role('button')).to_have_text([f'Use {late["name"]} instead', 'Try again'])
+    fits(page, 'notebook-other-model')
+    assert saved(arena)['engine_id'] is None and engine.requests == []  # nothing changes before the choice
+    box.get_by_role('button', name='instead').click()
+    expect(cell.locator('.history summary')).to_have_text('Questions and answers (1)')
+    expect(box).to_have_count(0)
+    assert saved(arena)['engine_id'] == 'late' and OWNER_TEXT in engine.requests[-1]['body']['messages'][-1]['content']
+    expect(cell.locator('textarea')).to_have_value(OWNER_TEXT)
+
+    # the same for a request typed under Ask; the choice counts at once, also while it is still being saved
+    page.evaluate("() => { const send = fetch; window.fetch = async (url, options) => { if (options?.method === 'PATCH') await new Promise(done => setTimeout(done, 1500)); return send(url, options); }; }")
+    choose(page, 'Down')
+    field = cell.get_by_label('Change this cell or explain it')
+    field.fill('as a bar chart')
+    field.press('Enter')
+    expect(box.get_by_role('button', name='instead')).to_be_visible()
+    expect(field).to_have_value('as a bar chart')
+    page.locator('.add-row [data-add=text], .add-row [data-add=markdown]').first.click()  # draws all cells again
+    expect(field).to_have_value('as a bar chart')
+    box.get_by_role('button', name='instead').click()
+    expect(cell.locator('.history summary')).to_have_text('Questions and answers (2)')
+    expect(field).to_have_value('')

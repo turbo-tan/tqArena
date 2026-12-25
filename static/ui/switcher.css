@@ -1,0 +1,36 @@
+/* The list of rooms, tasks and direct messages (switcher.js), and the rows of the list of chats. */
+.side-scroll{flex:1;min-height:0;margin-inline:-4px;padding-inline:4px;overflow-y:auto;overscroll-behavior:contain}
+.side-scroll h3{padding:var(--space-3) 10px 2px;color:var(--muted);font-size:var(--size-small)}
+.side-scroll section:first-child>h3{padding-top:0}
+.side-open{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--target);padding:6px 10px;border:0;border-radius:var(--radius);background:transparent;color:var(--text);text-align:left}
+.side-row:hover,.side-open:hover{background:var(--raised)}
+.side-row{position:relative;display:flex;align-items:center;border-radius:var(--radius)}
+.side-row:has([aria-current=true]){background:var(--accent-soft)}
+.side-row:has([aria-current=true]) .side-open{font-weight:600}
+.side-row .side-open{flex:1;flex-wrap:wrap;gap:0;min-width:0;background:transparent;justify-content:flex-start}
+.side-open span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-row .side-open :is(span:not(.dot),small){flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-row small{color:var(--muted);font-weight:400;font-size:var(--size-small)}
+.side-open.unread{font-weight:600}
+.side-pin{display:inline-flex;flex:none;color:var(--muted)}
+.side-when{display:grid;flex:none;justify-items:end;gap:5px;padding:0 4px;color:var(--muted);font-size:12px;white-space:nowrap}
+.side-when i{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.side-open .dot{display:inline-block;margin:0 6px 1px 0}
+.side-more{opacity:0}
+@media(hover:hover){ /* the menu takes the place of the time while the pointer is on the row */
+  .side-row:has(.side-when) .side-more{position:absolute;right:0}
+  .side-row:is(:hover,:focus-within):has(.side-more) >:is(.side-when,.side-pin){opacity:0}
+}
+.side-row:is(:hover,:focus-within) .side-more,.side-more[aria-expanded=true]{opacity:1}
+@media(hover:none){.side-more{opacity:1}}
+.side-whole{color:var(--accent);font-size:var(--size-small)}
+#switcher{height:min(80dvh,720px)}
+#switcher .row{flex-wrap:nowrap}#switcher .row input{flex:1}#switcher .row button{flex:none}
+#switcher .side-open{min-height:52px}
+#switcher .side-scroll{flex:1 1 0}
+/* A title that opens the list */
+.switches::after{
+  content:"";flex:none;width:16px;height:16px;background:var(--muted);-webkit-mask:var(--chevron) center/contain no-repeat;mask:var(--chevron) center/contain no-repeat;
+  --chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");
+}
+@media(max-width:800px){#switcher{height:100dvh}}

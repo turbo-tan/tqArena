@@ -330,5 +330,5 @@ window.ui = (() => {
     try { setting ??= JSON.parse(localStorage.getItem("tqa.ui.v2") || "{}").enterToSend; } catch { /* no saved settings */ }
     return setting ?? true;
   }
-  return {el, field, fit, sends, markdown, safeHtml, iconButton, menu, dialog, confirm, tell, ask, notice, busy, loading, empty};
+  return {fill, el, field, fit, sends, markdown, safeHtml, iconButton, menu, dialog, confirm, tell, ask, notice, busy, loading, empty};
 })();

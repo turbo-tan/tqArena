@@ -23,7 +23,7 @@ window.chatFolder = (() => {
     };
     return [{title: words(place)},
       {label: "Changes", icon: "edit", help: "Undo, commit, pull request", run: act(folder => folderChanges.open(folder))},
-      {label: "Old sessions", icon: "history", help: "From Claude Code, Codex, Antigravity and OpenCode", run: act(folder => oldSessions.open(folder))},
+      {label: "Session history", icon: "history", help: "From Claude Code, Codex, Antigravity and OpenCode", run: act(folder => oldSessions.open(folder))},
       {label: "Own copy for this chat", icon: "copy", help: "Its own branch and files", run: act(folder => chatCopy.open(folder))}, "line",
       {label: "Change folder or access", icon: "folder", run: act(() => openWorkspacePicker())},
       {label: "Stop using this folder", icon: "close", run: act(stopFolder)}];
@@ -92,7 +92,7 @@ async function openWorkspacePicker() {
   folder.focus();
   showSessions();
 }
-// The newest old sessions of the folder that is chosen, so its work can go on at once.
+// The newest sessions in the history of the folder that is chosen, so its work can go on at once.
 let sessionsTimer, sessionsTurn = 0;
 async function showSessions() {
   const box = $("#wsSessions"), folder = $("#wsPathInput").value.trim(), turn = ++sessionsTurn;
@@ -101,7 +101,7 @@ async function showSessions() {
   if (turn !== sessionsTurn) return;
   const open = session => { closeWorkspacePicker(); oldSessions.open(folder, session); };
   box.hidden = !sessions.length;
-  box.replaceChildren(...(sessions.length ? [ui.el("div", {class: "row"}, ui.el("b", {}, "Old sessions in this folder"), ui.el("span", {class: "sp"}),
+  box.replaceChildren(...(sessions.length ? [ui.el("div", {class: "row"}, ui.el("b", {class: "row", icon: "history"}, "Session history of this folder"), ui.el("span", {class: "sp"}),
     sessions.length > 3 && ui.el("button", {type: "button", class: "ghost", onclick: () => open()}, `Show all ${sessions.length}`)),
     ui.el("div", {class: "session-rows"}, ...sessions.slice(0, 3).map(session => oldSessions.row(session, folder, () => open(session))))] : []));
 }

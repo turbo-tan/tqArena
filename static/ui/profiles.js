@@ -110,6 +110,7 @@ window.profiles = (() => {
     const preset = ui.el("input", {type: "checkbox", id: "rpDefault"});
     const thinking = ui.el("div", {class: "stack", hidden: true}, ui.el("label", {class: "check"}, think, "Think before answering"),
       ui.field("Thinking limit in tokens", budget, "", {id: "rpBudgetField"}));
+    const noSwitch = ui.el("p", {class: "help", id: "rpNoThink", hidden: true}, "This connection does not say that thinking can be switched, so the model decides itself. To change that: Settings, Connections, Edit, Advanced.");
     const offered = ["web_search", "generate_image", ...(cfg.mcp_servers || []).map(server => "mcp:" + server.id)];
     const tools = ui.el("fieldset", {class: "choices", id: "rpToolsList"}, ui.el("legend", {}, "Tools"), ...offered.map(id => {
       const box = ui.el("input", {type: "checkbox", value: id});
@@ -125,6 +126,7 @@ window.profiles = (() => {
       if (turn !== asked) return;
       can = caps.thinking === true;
       thinking.hidden = !can;
+      noSwitch.hidden = can || !engine;
     }
     const model = modelField({id: "rpModel", value: profile ? {engine: profile.engine, model: profile.model} : {}, onchange: capabilities});
     think.onchange = () => { $("#rpBudgetField").hidden = !think.checked; };
@@ -137,7 +139,7 @@ window.profiles = (() => {
     const form = ui.el("form", {class: "stack", method: "dialog"},
       ui.field("Profile name", name), model.node,
       ui.field("Instructions (optional)", system, "The model gets them before every chat."),
-      thinking, tools, ui.el("label", {class: "check"}, preset, "Use for new chats with this model"),
+      thinking, noSwitch, tools, ui.el("label", {class: "check"}, preset, "Use for new chats with this model"),
       profile && ui.el("p", {class: "help"}, "Changes apply wherever this profile is used."), error,
       ui.el("div", {class: "dialog-actions"}, profile && ui.el("button", {class: "ghost danger start", id: "roomProfileDelete", icon: "trash", onclick: () => remove()}, "Delete"),
         ui.el("button", {id: "rpCancel", onclick: () => box.close()}, "Cancel"), save));

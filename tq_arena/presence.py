@@ -2,6 +2,9 @@
 
 An agent program sends no "typing" signal. What the board knows is used instead: an open wait call means listening, an event
 that was handed out means received, and a received message without a reply means the agent is working on its answer.
+
+`status` is the one rule for every page: listening, working, away, or never (its key was not used yet). A listener that ends with
+the first event (`--once`) is gone while its agent works on the answer: that agent is working, not away.
 """
 import re
 import time
@@ -13,12 +16,14 @@ from .room_agents import called
 
 GAP = 20  # seconds between two wait calls of one listener
 ANSWERING = 600  # after this long without a reply it is no longer called "answering"
+BUSY = 300  # so long after its last call an agent still counts as working
 NAME = re.compile(r"@([a-z0-9][a-z0-9_-]{0,39})")
 
 
 class Presence:
     def __init__(self, store):
         self.store, self.open, self.left = store, {}, {}
+        self.used, self.unanswered = {}, {}  # agent: time of its last call; agent: {room: when it got a message}
 
     @contextmanager
     def waiting(self, agent):
@@ -33,6 +38,31 @@ class Presence:
     def listening(self, agent):
         return self.open.get(agent, 0) > 0 or time.time() - self.left.get(agent, 0) < GAP
 
+    def call(self, agent):
+        """The agent did something on the board. A wait call does not count: that is only its listener."""
+        self.used[agent] = time.time()
+
+    def dealt_with(self, agent, room=None):
+        """It has written in this room, or marked its inbox as read."""
+        self.unanswered.get(agent, {}).pop(room, None) if room else self.unanswered.pop(agent, None)
+
+    def status(self, agent):
+        name, now = agent["agent"], time.time()
+        if agent.get("runtime") == "model":
+            note = (self.store().control_get("loom_model_status", name) or {}).get("note")
+            return "working" if note == "working" else "listening"
+        if any(now - at < ANSWERING for at in self.unanswered.get(name, {}).values()):
+            return "working"
+        if self.listening(name):
+            return "listening"
+        if now - self.used.get(name, 0) < BUSY:
+            return "working"
+        return "away" if agent["last_seen"] else "never"
+
+    def last_seen(self, agent):
+        """The record is written at most once a minute; this is exact while the server runs."""
+        return max(agent["last_seen"] or 0, self.used.get(agent["agent"], 0), self.left.get(agent["agent"], 0)) or None
+
     def handed_out(self, agent, events):
         """The agent's program has these events now."""
         newest = {e["task_id"]: e["seq"] for e in events if e.get("seq") and e.get("type") in ("mention", "dm", "room")}
@@ -40,6 +70,7 @@ class Presence:
             key = f"{agent}:{room}"
             if seq > (self.store().control_get("loom_received", key) or {}).get("seq", 0):
                 self.store().control_put("loom_received", key, {"seq": seq, "at": time.time()})
+                self.unanswered.setdefault(agent, {})[room] = time.time()
 
     def room(self, messages, agents, direct=None, owner=None):
         """State per agent the newest message of the human is for: waiting, answering, received or answered."""
@@ -49,7 +80,7 @@ class Presence:
         names = {direct} if direct else called(self.store(), asked["room"], asked) | set(NAME.findall(asked["content"])) or {owner}
         out = []
         for name in sorted(names & set(agents)):
-            row = {"agent": name, "listening": agents[name]["model"] or self.listening(name), "last_seen": agents[name]["last_seen"]}
+            row = {k: agents[name][k] for k in ("agent", "status", "last_seen")}
             got = self.store().control_get("loom_received", f"{name}:{asked['room']}") or {}
             if any(m["author"] == name and m["seq"] > asked["seq"] and m.get("content") for m in messages):
                 state, at = "answered", None
@@ -71,15 +102,14 @@ def install(server, loom):
         found = {}
         for a in loom.agents():
             if not a["revoked"]:
-                model = a["runtime"] == "model"
-                note = (server.get_store().control_get("loom_model_status", a["agent"]) or {}).get("note") if model else None
-                found[a["agent"]] = {"model": model, "working": note == "working", "last_seen": a["last_seen"]}
+                status = loom.presence.status(a)
+                found[a["agent"]] = {"agent": a["agent"], "status": status, "last_seen": loom.presence.last_seen(a),
+                                     "model": a["runtime"] == "model", "working": status == "working"}
         return found
 
     @router.get("/api/loom/presence")
     async def everyone():
-        return {"agents": [{"agent": name, "listening": a["model"] or loom.presence.listening(name), "last_seen": a["last_seen"]}
-                           for name, a in agents().items()]}
+        return {"agents": [{k: a[k] for k in ("agent", "status", "last_seen")} for a in agents().values()]}
 
     @router.get("/api/loom/presence/{rid}")
     async def one_room(rid: str):

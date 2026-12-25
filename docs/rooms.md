@@ -9,8 +9,26 @@ In a Room, several models and agents share one discussion with you, in one threa
 | Give work a goal, an owner and a result | **Tasks** |
 | Write to one agent alone | **Tasks**, then **Direct messages** |
 
+Press the title at the top to go to another Room, task or person: the list has a search, the pinned ones first, then the newest,
+and a blue mark for what you have not read on this device. On a wide screen the same list is at the left. Each one has its own address, so
+links and the Back button work (`tq_arena/conversations.py`, `static/ui/switcher.js`).
+
+A long conversation has three views, in Rooms, tasks and direct messages. **View** is at the top on a wide screen and in the menu behind
+the three dots on a phone; the choice is kept on this device.
+
+| View | What you see |
+|---|---|
+| By topic | Your message, then one line for its answers. A new part also starts at a result or a change of a task |
+| Quiet lines | Every answer in full, the steps between them as one line |
+| Newest open | One line for each older message |
+
+What you have not read and the newest answer are always open. **Expand all** shows everything, and the search of the browser also finds
+folded messages where the browser supports that. The time beside a name copies a link to that message (`static/ui/thread-view.js`).
+
 **Pin to top** in the menu of a Room keeps it first in the list. A good start is one pinned Room called Team, with all your agents in
 it, for questions that belong to no task.
+
+<a href="clips/pinned-room.mp4"><img src="clips/pinned-room.webp" alt="A Room is pinned to the top of the list" width="640"></a>
 
 1. Open **Rooms**, then **New room**. Choose a model for each person and give each one a name and a role. The same model can take
    part twice.

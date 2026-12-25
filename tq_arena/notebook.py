@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from . import image_gen, notebook_pdf
 from .documents import local_engine_reason
 from .local_owner import host_owner, is_loopback  # noqa: F401  (is_loopback: tests and older callers)
+from .plain_words import is_request
 from .workspace import ValidatedRoute
 
 NOTEBOOK_SYSTEM = (
@@ -511,12 +512,16 @@ class Notebooks:
             raise HTTPException(400, f"Notebooks only use local engines; {eng.get('name', eid)} is refused: {reason}")
         return eng
 
-    async def run(self, nid, cid, source=None):
+    async def run(self, nid, cid, source=None, as_python=False):
+        """Run a cell. A request in plain words is not run: its status becomes "request" (unless as_python)."""
         cell = self.cell(nid, cid)
         if source is not None:
             self.store.update_notebook_cell(nid, cid, source=source)
             cell["source"] = source
         if cell["kind"] != "code":
+            return self.cell(nid, cid)
+        if not as_python and is_request(cell["source"], {v["name"] for v in self.kernels.state(nid)["variables"]}):
+            self.store.update_notebook_cell(nid, cid, outputs=[], execution_count=None, status="request")
             return self.cell(nid, cid)
         kernel = self.kernels.get(nid)
         try:
@@ -623,6 +628,8 @@ class Notebooks:
         eng = self.engine(nb, value.get("engine_id"))
         model = await self.model(eng)
         current = cell["source"].strip()
+        if mode == "ask" and current == text.strip():  # the cell holds the request itself, not code
+            current = ""
         if mode == "fix":
             error = next((o for o in cell["outputs"] if o["output_type"] == "error"), None)
             trace = "\n".join(error["traceback"])[-4000:] if error else "(no error recorded; run the cell first)"
@@ -659,6 +666,16 @@ class Notebooks:
             data = []
         return data[0]["id"] if data else "default"
 
+    async def answering(self, failed):
+        """The other local connections that answer now, asked at the same time. Only called after a model did not answer."""
+        def finds_only(eng):  # a model for search by meaning (Documents) cannot write
+            role = self.store.control_get("documents_roles", eng["id"]) or {}
+            return role.get("role") == "embedding" and role.get("base_url") == eng.get("base_url")
+        engines = [self.s._engine(e["id"]) for e in self.engines() if e["id"] != failed]
+        engines = [e for e in engines if not finds_only(e)]
+        states = await asyncio.gather(*(self.s._probe(e) for e in engines))
+        return [{"id": e["id"], "name": e.get("name") or e["id"]} for e, state in zip(engines, states) if state.get("models")]
+
     async def complete(self, eng, model, messages):
         body = {"model": model, "messages": messages, "stream": True, "stream_options": {"include_usage": True},
                 "temperature": 0.2, "max_tokens": 4096, "chat_template_kwargs": {"enable_thinking": False}}
@@ -675,9 +692,11 @@ class Notebooks:
                     elif event["type"] == "error":
                         raise HTTPException(502, event.get("message") or "The model failed")
         except httpx.HTTPError as exc:
-            raise HTTPException(502, f"Cannot reach the model {eng.get('name', eng['id'])} at {eng.get('base_url', '?')} "
-                                     f"({type(exc).__name__}). Start that server, or set the right address under "
-                                     "Settings -> Model connections, then pick it in the model list here.") from exc
+            others = await self.answering(eng["id"])
+            message = f"{eng.get('name', eng['id'])} did not answer at {eng.get('base_url', '?')}. Is it running?"
+            if not others:
+                message += " No other local model answers now. Start one, or check the address under Settings, Connections."
+            raise HTTPException(502, {"message": message, "others": others}) from exc
         except self.s.EngineHTTPError as exc:
             raise HTTPException(502, str(exc)) from exc
         if not output.strip():
@@ -828,10 +847,12 @@ def install(server):
         value = await body(req)
         if not isinstance(value, dict):
             raise HTTPException(422, "Expected JSON")
-        notebooks.cell(nid, cid)
+        cell = notebooks.cell(nid, cid)
         fields = {}
         if "source" in value:
             fields["source"] = source_of(value)
+            if cell["status"] == "request" and fields["source"] != cell["source"]:
+                fields["status"] = "idle"
         if "kind" in value:
             if value["kind"] not in ("code", "markdown"):
                 raise HTTPException(422, "kind must be code or markdown")
@@ -861,7 +882,7 @@ def install(server):
         source = None
         if isinstance(value, dict) and "source" in value:
             source = source_of(value)
-        cell = await notebooks.run(nid, cid, source)
+        cell = await notebooks.run(nid, cid, source, isinstance(value, dict) and value.get("as_python") is True)
         return {"cell": cell, "kernel": notebooks.kernels.state(nid)}
 
     @router.post("/api/notebooks/{nid}/cells/{cid}/ask")

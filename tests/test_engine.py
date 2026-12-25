@@ -59,8 +59,9 @@ class Installed(Arena):
         fresh.replace(self.knobs)
 
     def start(self):
+        # A full disk of the computer that runs the tests does not matter (test_ten_percent_of_the_disk_stay_free has the rule).
         # Model servers of the computer that runs the tests stay out of sight: their usual ports and the list they keep in the home folder.
-        code = (f"import sys; from tq_arena import discovery, engine; engine.PORT = {self.port_wanted}; discovery.PORTS = (); discovery.live_leases = lambda root: (); "
+        code = (f"import sys; from tq_arena import discovery, engine; engine.KEEP_FREE = 0; engine.PORT = {self.port_wanted}; discovery.PORTS = (); discovery.live_leases = lambda root: (); "
                 "from tq_arena import server; server.main()")
         self.log = self.log_path.open("ab")
         env = {**os.environ, **self.env, "TQ_ARENA_DATA_DIR": str(self.data), "TQ_ARENA_TEST_MODE": "0", "PYTHONPATH": f"{ROOT}:{FAKE}"}

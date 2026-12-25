@@ -42,6 +42,7 @@ def drag(page, dy, steps=24):
 
 def test_the_thread_follows_a_slow_finger(phone, arena):
     key, rid = task_room(arena)
+    phone.add_init_script("try { localStorage.setItem('tqa.thread.view', 'quiet') } catch {}")  # all messages in full: enough to scroll
     phone.goto(arena.url + '/?room=' + rid)
     expect(phone.locator('.room-message')).to_have_count(14)
     top = lambda: phone.locator('#roomThread').evaluate('t => t.scrollTop')

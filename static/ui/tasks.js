@@ -20,10 +20,11 @@ window.arenaTasks = (() => {
     throw Object.assign(new Error(typeof reason === "string" ? reason : "That did not work. Check what you entered."), {status: reply.status});
   }
 
-  function address(tab, task) {
+  function address(tab, task, chat) {
     const url = new URL({calendar: "/ops/calendar", machines: "/ops/slots"}[tab] || "/loom", location.origin);
     if (embedded) url.searchParams.set("embedded", "1");
     if (task) url.searchParams.set("task", task);
+    if (chat) url.searchParams.set("chat", chat);
     if (HERE.includes(tab)) url.hash = tab;
     return url.href;
   }
@@ -49,8 +50,22 @@ window.arenaTasks = (() => {
     }
   }
   // The address of the shell follows what its frame shows.
-  function tell(tab, task = null) {
-    if (embedded && window.parent !== window) window.parent.postMessage({type: "arena-task-route", task, tab}, location.origin);
+  function tell(tab, task = null, chat = null) {
+    if (embedded && window.parent !== window) window.parent.postMessage({type: "arena-task-route", task, chat, tab}, location.origin);
   }
-  return {api, ready, embedded, address, open, header, select, tell};
+  /* The title of a task or a direct message. Alone on its page it opens the list of all conversations; in the frame the title of
+     the shell does that. open: {task} or {chat}; go(tab, task, chat) moves inside this page. */
+  function title(level, text, open, go) {
+    if (embedded) return el(level, {class: "in-frame"}, text);
+    return el(level, {}, el("button", {class: "ghost switches", "aria-haspopup": "dialog", title: "Go to another room, task or person",
+      onclick: () => arenaSwitcher.sheet({isCurrent: item => item.kind === "task" ? item.id === open.task : item.kind === "dm" && item.agent === open.chat,
+        go: item => item.kind === "room" ? location.assign("/?room=" + item.id) : go(item.kind === "task" ? "tasks" : "chats", item.kind === "task" ? item.id : null, item.agent)})}, text));
+  }
+  // A web page or drawing in a message opens in the preview of the app page, beside the task.
+  function previewable(node, text) {
+    const app = embedded && window.parent !== window ? window.parent : null, found = app?.extractArtifact?.(text);
+    if (found) node.append(el("div", {class: "row"}, el("button", {class: "pri", icon: "preview", onclick: () => app.openArtifact(found.src, found.title)}, "Preview")));
+    return node;
+  }
+  return {title, previewable, api, ready, embedded, address, open, header, select, tell};
 })();

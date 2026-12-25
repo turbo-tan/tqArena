@@ -26,7 +26,7 @@ def test_talk_with_connected_agents(page, arena, width):
     expect(page.locator('#roomSummary')).to_have_text('@claude, @helper')
     rid = arena.get('/api/rooms').json()['rooms'][0]['id']
     assert arena.get(f'/api/rooms/{rid}').json()['agents'] == ['claude', 'helper']
-    expect(page.locator('#roomAgentsLine')).to_contain_text('@claude is not connected now')
+    expect(page.locator('#roomAgentsLine')).to_contain_text('@claude has never connected')
     box = page.get_by_label('Room message', exact=True)
     box.fill('@cl')
     expect(page.locator('#roomSuggest')).to_contain_text('@claude')

@@ -147,6 +147,25 @@ class RoomStore:
                 out.append(r)
             return out
 
+    def conversation_rows(self):
+        """Every Room with its name, its people and its last message, without the messages: for the list to switch in."""
+        with self._lock:
+            people = {}
+            for p in self._q("SELECT room_id,slug FROM room_participants ORDER BY rowid"):
+                people.setdefault(p["room_id"], []).append(p["slug"])
+            rows = self._q(
+                "SELECT r.id,r.summary,r.session_id,r.created,r.updated,coalesce(r.settings->>'pinned','false')='true' AS pinned,s.title AS chat,"
+                "m.* EXCLUDE(room_id) FROM rooms r LEFT JOIN sessions s ON s.id=r.session_id LEFT JOIN (SELECT room_id,max(seq) AS last_seq,"
+                "max(seq) FILTER(kind<>'human') AS news_seq,max(created) AS last_at,arg_max(author,seq) AS last_author,"
+                "arg_max(left(content,160),seq) AS last_text,arg_min(left(content,160),seq) FILTER(kind='human') AS question "
+                "FROM room_messages WHERE content<>'' GROUP BY room_id) m ON m.room_id=r.id")
+        out = []
+        for r in rows:
+            question, chat, summary = r.pop("question"), r.pop("chat"), r.pop("summary")
+            title = (summary or "").strip() or (chat or "").strip() or " ".join((question or "").split())[:60]
+            out.append(r | {"title": title, "participants": people.get(r["id"], []), "last_seq": r["last_seq"] or 0, "news_seq": r["news_seq"] or 0})
+        return out
+
     def room_by_session(self, session_id):
         if not session_id:
             return None

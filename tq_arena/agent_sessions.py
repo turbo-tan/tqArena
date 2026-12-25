@@ -1,4 +1,4 @@
-"""Old sessions of the coding apps on this computer: Claude Code, Codex, Antigravity and OpenCode.
+"""Session history of the coding apps on this computer: Claude Code, Codex, Antigravity and OpenCode.
 
 The apps keep their sessions in files of their own. This module reads them and never writes there: it lists the sessions of
 one folder, shows what was said, and copies a session into a tqArena chat. It never touches the login of an app; to go on
@@ -366,12 +366,12 @@ def shown(session):
 
 
 def install(server):
-    router = APIRouter(prefix="/api/agent-sessions", dependencies=host_routes(server, "Old sessions need the owner's account"))
+    router = APIRouter(prefix="/api/agent-sessions", dependencies=host_routes(server, "Session history needs the owner's account"))
 
     def owner():
         # The sessions are files of the person who runs tqArena, so only the owner may see them.
         if server.team_manager.current_user():
-            raise HTTPException(403, "Old sessions need the owner's account")
+            raise HTTPException(403, "Session history needs the owner's account")
 
     def checked(folder):
         try:

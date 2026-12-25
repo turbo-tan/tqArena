@@ -31,6 +31,9 @@ PDF" is ticked. No model is needed for the report. You can add an image cell wit
 - Results show inline: printed text, DataFrames as tables, matplotlib figures as PNG, other rich output as text. An error
   shows its message, **Ask the model to fix it**, and the traceback under Details.
 - **Run all** runs the code cells from top to bottom and stops at the first error.
+- A request in plain words in a code cell ("show the top 50 stocks") is not run. The cell says "This is a request, not Python
+  code." and offers **Write the code**, which sends the same words to your model and shows its code as a proposal, and **Run it
+  as Python anyway**. Python with a typing mistake still gives the normal error; no model is asked to tell them apart.
 
 ## Running, Stop, Turn off
 
@@ -62,6 +65,9 @@ change" brings an older proposal back.
 
 The model is chosen in the notebook menu under **Model for Ask**: any configured **local** engine (tqserve, llama.cpp, vLLM, ...). Cloud kinds (`anthropic`, `openai-api`, `codex`) and
 non-local addresses are refused, with the same rule as Documents (`documents.local_engine_reason`).
+
+When the chosen model does not answer, tqArena looks once which other local connections answer now and offers them (**Use NAME
+instead**, which also makes it the notebook's model) next to **Try again**. Your request stays, and the model never changes by itself.
 
 ## Pictures and PDF reports
 
@@ -132,8 +138,8 @@ Python of `/api/code/executions`, which runs in a locked-down container).
 | `POST /api/notebooks/{nid}/cells` `{kind, source, index?}` | Add a cell |
 | `PATCH /api/notebooks/{nid}/cells/{cid}` `{source?, kind?, index?, clear_outputs?, clear_chat?}` | Edit / move |
 | `DELETE /api/notebooks/{nid}/cells/{cid}` | Delete a cell |
-| `POST /api/notebooks/{nid}/cells/{cid}/run` `{source?}` | Save (optional) and run; returns the cell and kernel state |
-| `POST /api/notebooks/{nid}/cells/{cid}/ask` `{text, mode: ask, explain or fix, engine_id?}` | Ask; returns `reply`, `code` (or null), `chat` |
+| `POST /api/notebooks/{nid}/cells/{cid}/run` `{source?, as_python?}` | Save (optional) and run; returns the cell and kernel state. A request in plain words gets the status `request` and does not run, except with `as_python: true` |
+| `POST /api/notebooks/{nid}/cells/{cid}/ask` `{text, mode: ask, explain or fix, engine_id?}` | Ask; returns `reply`, `code` (or null), `chat`. No answer from the model: 502 with `detail.message` and `detail.others` (`id`, `name` of local connections that answer) |
 | `GET /api/notebooks/{nid}/kernel`, `POST .../kernel/{start, interrupt, restart, shutdown}` | Kernel control |
 | `POST /api/notebooks/{nid}/pdf` `{include_code?}` | Export the notebook as a PDF file; returns `name`, `size`, `url` |
 | `GET /api/notebooks/{nid}/files`, `GET .../files/{name}` | List the notebook's files / download one |

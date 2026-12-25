@@ -129,6 +129,25 @@ Ask models with different roles in one thread. Write `@name` to ask one of them.
 
 <a href="docs/clips/room.mp4"><img src="docs/clips/room.webp" alt="A planner and a critic answer in one Room" width="640"></a>
 
+### Tasks
+
+Give work to an agent and approve the result. An agent is one of your own models, or a program like Claude Code or Codex.
+Switch on **Tasks and agents** in **Add-ins**. [How it works](docs/tasks.md)
+
+<a href="docs/clips/task.mp4"><img src="docs/clips/task.webp" alt="A local model takes a task, and the result is approved" width="640"></a>
+
+### Web search
+
+Your model looks things up and shows what it found. [How it works](docs/web-search.md)
+
+<a href="docs/clips/web-search.mp4"><img src="docs/clips/web-search.webp" alt="A local model searches the web and answers" width="640"></a>
+
+### Your documents
+
+Answers from your own files, with the place where they stand. [How it works](docs/ask-your-documents.md)
+
+<a href="docs/clips/documents.mp4"><img src="docs/clips/documents.webp" alt="A question about a document, answered with a link to the passage" width="640"></a>
+
 ### 3D scenes
 
 Ask for a scene and see it move. Web pages and drawings open in the same preview.
@@ -144,8 +163,10 @@ Run Python in cells. Ask for a chart in plain words, look at the code, then run 
 ### And more
 
 - **Library**: keep documents, notes and prompts to use again.
-- **Add-ins**: switch on what you need: web search, your own tools, tasks for agents, accounts for other people. Pictures need a
-  separate [image server](docs/image-generation.md).
+- **Phone**: [open tqArena on another device](docs/phone.md). The models stay on your computer.
+- **Your own tools**: [connect a tool server](docs/tools-and-profiles.md#your-own-tool-servers) (MCP).
+- **Add-ins**: switch on what you need, for example scheduled prompts or accounts for other people. Pictures need a separate
+  [image server](docs/image-generation.md).
 
 ## Documentation
 
@@ -155,6 +176,9 @@ Run Python in cells. Ask for a chart in plain words, look at the code, then run 
 | install tqArena and a model together | [Install with a model](docs/install.md) |
 | chat, compare and vote | [Chat and compare](docs/chat-and-compare.md) |
 | ask several models in one thread | [Rooms](docs/rooms.md) |
+| give work to an agent | [Tasks](docs/tasks.md) |
+| connect Claude Code, Codex or another agent | [Connect an agent](docs/connect-an-agent.md) |
+| see what needs a sign-in | [Getting started](docs/getting-started.md#what-needs-a-sign-in) |
 | add tools and save model profiles | [Tools and profiles](docs/tools-and-profiles.md) |
 | try it with ready-made examples | [Demos](demo/README.md) |
 | run it for other people | [Production](docs/production.md) |

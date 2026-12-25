@@ -50,3 +50,17 @@ def test_setup_again_updates_the_listener(tmp_path):
                    env={'HOME': str(tmp_path), 'PATH': '/usr/bin:/bin', 'TQ_ARENA_DATA_DIR': str(tmp_path / 'data'), 'PYTHONPATH': os.getcwd()})
     assert copy.read_bytes() == fresh
     assert len(json.loads((tmp_path / '.codex/hooks.json').read_text())['hooks']) == 3
+
+
+def test_nobody_is_asked_about_connections_they_never_made(arena, tmp_path):
+    home = tmp_path / 'new-home'
+    (home / 'data').mkdir(parents=True)
+    _, said = doctor(arena, home)
+    assert '8090' not in said and 'No model is connected yet' in said
+    (home / 'data/config.json').write_text(json.dumps({'engines': [{'id': 'mine', 'name': 'My server', 'kind': 'openai', 'base_url': 'http://127.0.0.1:1/v1', 'model': ''}]}))
+    assert 'Model My server does not answer' in doctor(arena, home)[1]
+
+
+def test_help_names_the_other_commands():
+    said = subprocess.run([sys.executable, '-m', 'tq_arena.server', '--help'], capture_output=True, text=True, timeout=60).stdout
+    assert 'tqarena setup' in said and 'tqarena doctor' in said
