@@ -306,7 +306,7 @@
   async function why() {const id=roomId;if(id){const d=await request('/api/rooms/'+id+'/decisions');if(roomId===id)el('roomWhy').textContent=d.decisions.slice(-20).map(x=>decisionText(x.body)).join('\n');}}
   async function connect() {
     const token=++generation;if(socket)socket.close();
-    if(!roomId){current=null;renderedRoomId='';roomDraftAttachments=[];renderRoomAttachments();el('roomThread').replaceChildren(ui.empty('In a Room, several models discuss your question.',ui.el('button',{class:'pri',icon:'plus',onclick:()=>el('roomNew').click()},'New room')));el('roomMembers').replaceChildren();el('roomPrompt').value='';roomSheet(false);for(const id of ['roomSend','roomMerge','roomStop','roomSave','roomDelete','roomAttachFiles','roomAttachLink'])el(id).disabled=true;status('');syncRoomMenu();arenaShell.sync();return;}
+    if(!roomId){current=null;renderedRoomId='';roomDraftAttachments=[];renderRoomAttachments();el('roomThread').replaceChildren(ui.empty('In a Room, several models and agents share one discussion with you.',ui.el('button',{class:'pri',icon:'plus',onclick:()=>el('roomNew').click()},'New room')));el('roomMembers').replaceChildren();el('roomPrompt').value='';roomSheet(false);for(const id of ['roomSend','roomMerge','roomStop','roomSave','roomDelete','roomAttachFiles','roomAttachLink'])el(id).disabled=true;status('');syncRoomMenu();arenaShell.sync();return;}
     await refresh();await why();
     if(token!==generation||!enabled)return;
     socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/api/rooms/'+roomId+'/ws');

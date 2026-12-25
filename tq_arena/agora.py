@@ -17,7 +17,7 @@ from .prompts import answer_without_tools, assistant_prompt, user_instructions
 
 MENTION = re.compile(r"(?<![\w.-])@([a-z0-9][a-z0-9_-]*)", re.I)
 SLUG = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
-DEFAULTS = {"speakers": 1, "reply_limit": 3, "chair": "auto", "anti_echo": True, "crew": {}, "synthesis": {}}
+DEFAULTS = {"speakers": 1, "reply_limit": 3, "chair": "auto", "anti_echo": True, "crew": {}, "synthesis": {}, "pinned": False}
 MAX_ACTIVE_ROOMS = 8
 CREW_CMD = re.compile(r"/(?:crew|squad|scrum|swarm|teamwork)\b\s*(.*)", re.S | re.I)
 LOOP_CMD = re.compile(r"/(?:loop|synthloop)\b\s*(.*)", re.S | re.I)
@@ -45,8 +45,8 @@ def settings(value):
     for k, low, high in (("speakers", 1, 4), ("reply_limit", 0, 8)):
         if type(result[k]) is not int or not low <= result[k] <= high:
             raise ValueError(f"{k} must be {low}..{high}")
-    if type(result["anti_echo"]) is not bool or not isinstance(result["chair"], str) or (result["chair"] != "auto" and not SLUG.fullmatch(result["chair"])):
-        raise ValueError("Invalid chair or echo setting")
+    if type(result["anti_echo"]) is not bool or type(result["pinned"]) is not bool or not isinstance(result["chair"], str) or (result["chair"] != "auto" and not SLUG.fullmatch(result["chair"])):
+        raise ValueError("Invalid chair, echo or pinned setting")
     result["crew"] = crew.validate_crew(result["crew"])
     result["synthesis"] = synthesis.validate_synthesis(result.get("synthesis"))
     return result
@@ -918,7 +918,7 @@ def install(server):
             source_room = server.get_store().room(source) if source is not None else None
             if source is not None and source_room is None:
                 raise ValueError("Room to copy participants from was not found")
-            initial_settings = settings(value.get("settings", source_room["settings"] if source_room else {}))
+            initial_settings = settings(value.get("settings", source_room["settings"] | {"pinned": False} if source_room else {}))
             check_runner(req, initial_settings, source_room)
             return server.get_store().create_room(
                 initial_settings, sid, clone_participants_from=source

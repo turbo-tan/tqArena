@@ -29,6 +29,7 @@ body{display:flex;height:100dvh;overflow:hidden}
 .side-open span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side-row .side-open :is(span,small){flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side-row small{color:var(--muted);font-weight:400;font-size:var(--size-small)}
+.side-pin{display:inline-flex;flex:none;color:var(--muted)}
 .side-more{opacity:0}
 .side-folder{color:var(--muted)}:is(#projectFolder,.side-folder)[data-mode=edit]{color:var(--accent)}
 .side-row:is(:hover,:focus-within) .side-more,.side-more[aria-expanded=true]{opacity:1}

@@ -178,6 +178,7 @@ window.arenaShell = (() => {
     return (room?.summary || room?.title || "").trim()
       || (names.length ? names.slice(0, 2).join(", ") + (names.length > 2 ? " +" + (names.length - 2) : "") : "New room");
   }
+  const isPinned = room => Number(Boolean(room.settings?.pinned));
   const isSavedChat = id => chats.some(chat => chat.id === id);
   function syncTitle() {
     const title = byId("chatTitle");
@@ -216,14 +217,16 @@ window.arenaShell = (() => {
     const roomChats = new Set(rooms.map(room => room.session_id).filter(Boolean));
     const openRoom = window.currentArenaRoom?.()?.id;
     const shown = inRoom
-      ? rooms.filter(room => roomTitle(room).toLowerCase().includes(words)).sort((a, b) => (b.updated || b.created || 0) - (a.updated || a.created || 0))
+      ? rooms.filter(room => roomTitle(room).toLowerCase().includes(words)).sort((a, b) => isPinned(b) - isPinned(a) || (b.updated || b.created || 0) - (a.updated || a.created || 0))
       : (found || chats).filter(chat => !roomChats.has(chat.id));
     list.replaceChildren(...shown.map(item => inRoom
       ? row(item.id, roomTitle(item), {
+          folder: isPinned(item) ? ui.el("span", {class: "side-pin", icon: "pin", title: "Pinned"}, ui.el("span", {class: "sr-only"}, "Pinned")) : undefined,
           current: item.id === openRoom, open: () => { closeSidebar(); return window.openArenaRoom(item.id); },
           note: (item.summary || item.title) && item.participants?.length ? item.participants.map(person => "@" + person.slug).join(" ")
             : !item.participants?.length && item.created ? new Date(item.created * 1000).toLocaleString([], {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}) : "",
-          items: () => [{label: "Rename", icon: "edit", run: () => run(() => renameRoom(item))}, "line",
+          items: () => [{label: "Rename", icon: "edit", run: () => run(() => renameRoom(item))},
+            {label: isPinned(item) ? "Unpin" : "Pin to top", icon: "pin", run: () => run(() => pinRoom(item))}, "line",
             {label: "Delete room", icon: "trash", danger: true, run: () => run(() => window.deleteArenaRoom(item.id))}]})
       : row(item.id, item.title || "Untitled chat", {
           current: current === "chat" && item.id === sessionId, open: () => { closeSidebar(); return openSession(item.id); },
@@ -260,6 +263,10 @@ window.arenaShell = (() => {
     const summary = await ui.ask({title: "Rename room", label: "Name", value: (room.summary || room.title || "").trim(), maxLength: 200});
     if (summary === null) return;
     await api("/api/rooms/" + encodeURIComponent(room.id), {method: "PATCH", body: JSON.stringify({summary})});
+    await refresh();
+  }
+  async function pinRoom(room) {
+    await api("/api/rooms/" + encodeURIComponent(room.id) + "/pin", {method: "PUT", body: JSON.stringify({pinned: !isPinned(room)})});
     await refresh();
   }
   async function exportChat(id) {

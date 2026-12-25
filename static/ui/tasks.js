@@ -5,7 +5,7 @@ window.arenaTasks = (() => {
   const {el} = ui, $ = id => document.getElementById(id);
   const embedded = new URLSearchParams(location.search).get("embedded") === "1";
   const HERE = ["tasks", "chats", "agents", "memory"];
-  const TABS = {tasks: "Tasks", chats: "Chats", agents: "Agents", memory: "Memory", calendar: "Calendar", machines: "Machines"};
+  const TABS = {tasks: "Tasks", chats: "Direct messages", agents: "Agents", memory: "Memory", calendar: "Calendar", machines: "Machines"};
   let csrf = "";
   // Reads who is signed in once; every change carries its token.
   const ready = fetch("/api/auth/status").then(reply => reply.json()).then(status => { csrf = status.csrf || ""; return status; });

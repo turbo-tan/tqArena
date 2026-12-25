@@ -120,7 +120,7 @@ class RoomStore:
     def rooms(self):
         with self._lock:
             out = []
-            for row in self._q("SELECT * FROM rooms ORDER BY updated DESC LIMIT 100"):
+            for row in self._q("SELECT * FROM rooms ORDER BY coalesce(settings->>'pinned','false')='true' DESC, updated DESC LIMIT 100"):
                 r = decoded(row, {"settings"})
                 r["participants"] = [
                     decoded(p, {"card", "budget"})
@@ -210,6 +210,14 @@ class RoomStore:
 
     def update_room_settings(self, rid, settings):
         self._q("UPDATE rooms SET settings=?,updated=? WHERE id=?", [json.dumps(settings), time.time(), rid])
+
+    def pin_room(self, rid, pinned):
+        """Pinned Rooms come first in the list. Works while the Room is answering and does not count as activity."""
+        with self._lock:
+            rows = self._q("SELECT settings FROM rooms WHERE id=?", [rid])
+            if rows:
+                self._q("UPDATE rooms SET settings=? WHERE id=?", [json.dumps(json.loads(rows[0]["settings"] or "{}") | {"pinned": pinned}), rid])
+            return bool(rows)
 
     def put_room_participant(self, rid, p):
         with self._lock:

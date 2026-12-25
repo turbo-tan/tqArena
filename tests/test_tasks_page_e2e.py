@@ -58,7 +58,7 @@ def test_chat_on_an_agent_opens_its_chat(page, arena):
     page.goto(arena.url + '/loom')
     page.get_by_role('tab', name='Agents').click()
     page.get_by_role('button', name='Chat', exact=True).click()
-    expect(page.get_by_role('tab', name='Chats')).to_have_attribute('aria-selected', 'true')
+    expect(page.get_by_role('tab', name='Direct messages')).to_have_attribute('aria-selected', 'true')
     expect(page.get_by_role('textbox', name='Message to @reader')).to_be_visible()
 
 

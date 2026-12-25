@@ -798,7 +798,7 @@ async function renderChats() {
       el("button", {class: "pri", icon: "plus", onclick: () => navigate("agents")}, "Add an agent")));
   }
   const agent = openChat;
-  let pane = el("div", {class: "thread"}, el("p", {class: "mute"}, "Choose an agent. Models of yours answer on their own; other agents answer when their program checks for messages."));
+  let pane = el("div", {class: "thread"}, el("p", {class: "mute"}, "Choose an agent to write to it alone. For one discussion with several agents, open a Room. For work with a goal and a result, make a task."));
   if (agent) {
     const rid = (await api("POST", `/api/loom/chats/${agent}`, {})).room;
     const room = await api("GET", `/api/rooms/${rid}`);

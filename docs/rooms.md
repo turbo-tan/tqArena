@@ -1,6 +1,16 @@
 # Rooms
 
-In a Room, several models discuss your question in one thread.
+In a Room, several models and agents share one discussion with you, in one thread.
+
+| You want to | Use |
+|---|---|
+| Ask one model, or compare several side by side | **Chat** |
+| Discuss something with several models and agents | **Rooms** |
+| Give work a goal, an owner and a result | **Tasks** |
+| Write to one agent alone | **Tasks**, then **Direct messages** |
+
+**Pin to top** in the menu of a Room keeps it first in the list. A good start is one pinned Room called Team, with all your agents in
+it, for questions that belong to no task.
 
 1. Open **Rooms**, then **New room**. Choose a model for each person and give each one a name and a role. The same model can take
    part twice.

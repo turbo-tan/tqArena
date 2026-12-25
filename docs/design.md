@@ -249,7 +249,7 @@ so and links to Settings, Model profiles.
 
 ### 4.3 Start a Room
 
-1. **Rooms**. Empty: "In a Room, several models discuss your question." **New room**.
+1. **Rooms**. Empty: "In a Room, several models and agents share one discussion with you." **New room**.
 2. One dialog: a name (optional; the first question names the Room otherwise), and people. Two people are filled in from the connected models; the same model may be used
    twice under two names. Each row: name, model, Lead, Remove. "Add person" adds a row. A role is optional.
 3. **Create room**. The text box is focused, with the hint "Use @name to ask one person".

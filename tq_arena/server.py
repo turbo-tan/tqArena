@@ -2235,9 +2235,9 @@ team_manager=team_module.TeamManager(_sys.modules[__name__])
 from . import mfa as mfa_module
 mfa_manager=mfa_module.MfaManager(_sys.modules[__name__])
 rooms_manager = room_module.install(_sys.modules[__name__])
-from . import chat_team, discovery
+from . import chat_team, discovery, room_pins
 chat_team.install(_sys.modules[__name__])
-for feature in (chat_settings, agent_sessions, changes, chat_copy, discovery):
+for feature in (chat_settings, agent_sessions, changes, chat_copy, discovery, room_pins):
     feature.install(_sys.modules[__name__])
 from . import loom as loom_module
 loom = loom_module.install(_sys.modules[__name__], rooms_manager)
