@@ -118,7 +118,60 @@ def test_task_budget_is_bounded():
 
     card = new_card('room', {'worker_budget': {'steps': 2, 'tier': 0}}, 'human')
     assert card['worker_budget'] == {'steps': 2, 'tier': 0, 'tokens': 1024, 'seconds': 180}
-    assert new_card('room', {'worker_budget': {'tokens': 4096}}, 'human')['worker_budget']['tokens'] == 4096
-    for budget in ({'tier': 4}, {'seconds': 0}, {'tokens': True}, {'tokens': 4097}, {'steps': 99}):
+    highest = {'steps': 32, 'tokens': 16384, 'seconds': 900}
+    assert new_card('room', {'worker_budget': highest}, 'human')['worker_budget'] == {**highest, 'tier': 1}
+    for budget in ({'tier': 4}, {'seconds': 0}, {'tokens': True}, *({key: value + 1} for key, value in highest.items())):
         with pytest.raises(LoomError):
             new_card('room', {'worker_budget': budget}, 'human')
+
+
+@pytest.mark.parametrize('budget,left,read_back', [
+    ({}, 180, 4_000),  # the defaults: as before
+    ({'seconds': 900, 'tokens': 16384}, 900, 30_000),
+])
+def test_a_long_page_has_time_and_can_be_read_again(budget, left, read_back):
+    """A task that was sent back: the agent reads its own page whole, and the limit of the turn is the limit of the task."""
+    async def check():
+        @asynccontextmanager
+        async def slot(*args):
+            yield
+
+        seen, clock = [], []
+
+        async def stream(client, engine, body, start, state, **kwargs):
+            clock.append(worker.clocks['w'].when() - asyncio.get_running_loop().time())
+            seen.append(list(body['messages']))
+            state['tool_calls'] = [{'id': name, 'name': name, 'arguments': '{}'} for name in ('list_task_comments', 'get_task')] if len(seen) == 1 else []
+            state['usage'] = {'completion_tokens': 10}
+            yield 'data: ' + json.dumps({'type': 'content', 'text': 'fixture'})
+
+        card = {'id': 'task', 'owner': 'w', 'state': 'building', 'worker_budget': budget}
+        records = {}
+        store = SimpleNamespace(
+            control_list=lambda *_: [card],
+            control_get=lambda bucket, key: records.get((bucket, key), {}).copy(),
+            control_put=lambda bucket, key, value: records.update({(bucket, key): value.copy()}),
+        )
+        server = SimpleNamespace(
+            get_store=lambda: store,
+            load_profiles=lambda: [{'id': 'local', 'engine': 'e', 'model': 'm', 'params': {}}],
+            load_config=lambda: {'engines': [{'id': 'e', 'kind': 'tqllm', 'base_url': 'http://127.0.0.1:8086/v1'}]},
+            rooms_manager=SimpleNamespace(admission=SimpleNamespace(slot=slot)),
+            _stream_once=stream,
+        )
+        loom = SimpleNamespace(
+            inbox=lambda _: {'events': [{'id': 1, 'task_id': 'task'}]},
+            call=AsyncMock(return_value={'comments': 'x' * 30_000}),
+            store=lambda: store,
+            card=lambda _: card,
+        )
+        worker = ModelAgents(server, loom)
+        worker.record = lambda _: {'profile_id': 'local', 'digest': 'fixture'}
+        worker.note = lambda *_: None
+        await worker.turns('w')
+        assert clock[0] == pytest.approx(left, abs=2)
+        page, brief = (message['content'] for message in seen[1][-2:])
+        assert len(page) >= read_back and len(brief) == 4_000
+        assert worker.clocks == {}
+
+    asyncio.run(check())

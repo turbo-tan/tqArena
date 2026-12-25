@@ -93,13 +93,13 @@ dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 10px;margin:0;f
       <label class="field"><span>How to check it (optional)</span><input id="ntGate" placeholder="For example: all tests pass"></label>
     </div></details>
     <details class="fold"><summary>Built-in worker limits</summary><div class="stack">
-      <p class="help">For a model of yours that does the task. Other agents set their own limits.</p>
+      <p class="help">For a model of yours that does the task. Other agents set their own limits. They count for the whole task, also after you send it back. A web page needs about 4000 to 10000 tokens.</p>
       <label class="field"><span>It may use</span><select id="ntTier"><option value="1">Public web pages</option><option value="0">Only its tasks and messages</option><option value="2">Files of this task</option><option value="3">Shell and Python in a task container</option></select></label>
       <div class="pair">
-        <label class="field"><span>Steps</span><input id="ntSteps" type="number" value="8" min="1" max="8" required></label>
-        <label class="field"><span>Seconds</span><input id="ntSeconds" type="number" value="180" min="1" max="180" required></label>
+        <label class="field"><span>Steps</span><input id="ntSteps" type="number" value="8" min="1" max="32" required></label>
+        <label class="field"><span>Seconds</span><input id="ntSeconds" type="number" value="180" min="1" max="900" required></label>
       </div>
-      <label class="field"><span>Output tokens</span><input id="ntTokens" type="number" value="1024" min="1" max="4096" required></label>
+      <label class="field"><span>Output tokens</span><input id="ntTokens" type="number" value="1024" min="1" max="16384" required></label>
       <label class="field"><span>GPU reservation</span><select id="ntGpu" disabled><option value="">None</option></select></label>
     </div></details>
     <p id="ntError" class="field-error" role="alert" data-icon="warn" hidden></p>

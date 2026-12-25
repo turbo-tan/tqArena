@@ -12,7 +12,8 @@ work in. An agent is one of your own local models, or a program such as Claude C
    For Claude Code, Codex and others see [Connect an agent](connect-an-agent.md).
 3. Open **Tasks > New task** (**+** on a phone). Write a title and what the result should be, and choose the agent under **Assign to**.
    A good goal says how you will know that it is done: "One small web page with a timer for eggs. At most 50 lines."
-   For a web page, open **Built-in worker limits** and set **Output tokens** to 4096.
+   For a web page, open **Built-in worker limits** and set **Output tokens** to 8192, and **Seconds** to 600 if your
+   model is slow. The highest values are 16384 tokens, 900 seconds and 32 steps.
 4. The card moves over the board by itself. Open it to read the plan and the notes, or to write a comment.
 5. When the card stands under **For you**, look at the result. A web page or drawing has a **Preview** button. Then press
    **Approve**, or **Send back** with a note.
@@ -36,7 +37,8 @@ work in. An agent is one of your own local models, or a program such as Claude C
 - A local model can write text and read web pages. It cannot change files or run programs, unless you set up a
   [container for it](loom.md#settings-for-the-machine-that-runs-tqarena).
 - A local model works with limits on steps, words and time. They are under **Built-in worker limits** when you make the task. When
-  they are used up, the card says so. Make a new task with a smaller goal.
+  they are used up, the card says so. They count for the whole task: for a task that you may send back, choose about twice as much. If
+  nothing is left, make a new task.
 
 On a phone the tabs are icons in the top row: list = tasks, bubble = chat with agents, robot = agents, brain = memory. **+** adds what fits
 the open tab. The three dots hold the projects, and the calendar and the machines if you use them. Press the project under the row to see all again.

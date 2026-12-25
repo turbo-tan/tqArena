@@ -17,7 +17,8 @@ from . import worker_slots
 MAX_CALLS = 16
 TURN_SECONDS = 180
 WORKER_DEFAULTS = {"steps": 8, "tokens": 1024, "seconds": TURN_SECONDS, "tier": 1}
-WORKER_LIMITS = WORKER_DEFAULTS | {"tokens": 4096, "tier": 3}
+# The highest values. A whole web page needs thousands of tokens; steps are for the life of a task, also after it was sent back.
+WORKER_LIMITS = {"steps": 32, "tokens": 16384, "seconds": 900, "tier": 3}
 WORKER_ACTIVE_NOTES = {"starting", "waiting for GPU slot", "waiting for engine", "working"}
 RESULT_CHARS = 4000
 MACHINE_TOOLS = {"machine_info__list_machines", "machine_info__machine_info", "machine_info__tqllm_setup_guide"}
@@ -42,6 +43,7 @@ class TaskBudget:
         self.store = store
         self.task_ids = [task["id"] for task in tasks]
         self.remaining = dict(limits)
+        self.tokens = limits["tokens"]  # all of it, not only what is left
         for task in tasks:
             usage = store.control_get("loom_worker_usage", task["id"]) or {}
             for key in ("steps", "tokens", "seconds"):
@@ -63,6 +65,7 @@ class ModelAgents:
         self.running = {}  # name -> task
         self.again = set()
         self.active_tasks = {}
+        self.clocks = {}  # name -> the time limit of its turn
 
     def is_model(self, record):
         return record.get("runtime") == "model" and record.get("profile_id") and not record.get("revoked")
@@ -80,7 +83,7 @@ class ModelAgents:
         while True:
             self.again.discard(name)
             try:
-                async with asyncio.timeout(TURN_SECONDS):
+                async with asyncio.timeout(TURN_SECONDS) as self.clocks[name]:
                     await self.turn(name)
             except TimeoutError:
                 self.note(name, "stopped: wall-time budget")
@@ -88,6 +91,7 @@ class ModelAgents:
                 self.note(name, "error: " + type(exc).__name__)
             finally:
                 self.active_tasks.pop(name, None)
+                self.clocks.pop(name, None)
             if name not in self.again:
                 return
 
@@ -190,6 +194,8 @@ class ModelAgents:
         budgets = [c.get("worker_budget", {}) for c in mine if c["id"] in task_ids]
         budget = {key: min(b.get(key, default) for b in (budgets or [{}]))
                   for key, default in WORKER_DEFAULTS.items()}
+        if name in self.clocks and budget["seconds"] > TURN_SECONDS:
+            self.clocks[name].reschedule(asyncio.get_running_loop().time() + budget["seconds"])
         if budget["tier"] >= 1 and budgets:
             if "web_extract" not in off_tools(self.s.load_config()):
                 tools.append(SCHEMAS["web_extract"])
@@ -266,6 +272,7 @@ class ModelAgents:
         deadline = asyncio.get_running_loop().time() + budget["seconds"]
         remaining_tokens = budget["tokens"]
         remaining_calls = MAX_CALLS
+        room = max(RESULT_CHARS, 4 * usage.tokens)  # a task that may write a long page can also read it again
         outcome = "stopped: round budget"
         model = profile.get("model") or eng.get("model")
         params = profile.get("params") or {}
@@ -357,7 +364,7 @@ class ModelAgents:
                     result = json.dumps({"error": str(exc), "status": exc.status})
                 except Exception as exc:
                     result = json.dumps({"error": type(exc).__name__})
-                messages.append({"role": "tool", "tool_call_id": c["id"] or f"call_{i}", "content": result[:RESULT_CHARS]})
+                messages.append({"role": "tool", "tool_call_id": c["id"] or f"call_{i}", "content": result[:room if c["name"] == "list_task_comments" else RESULT_CHARS]})
             if task_only and any(c["name"] == "complete_task" for c in calls):
                 if all((card := self.loom.card(task_id)) and card["state"] == "done" for task_id in usage.task_ids):
                     outcome = "completed"
