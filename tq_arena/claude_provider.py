@@ -7,6 +7,7 @@ import json
 import os
 import tempfile
 
+from .redact import scrub_subprocess_env
 from .team import CURRENT
 
 
@@ -28,8 +29,8 @@ def text_messages(messages):
 
 
 def own_login():
-    """The environment without API keys: a key would be used before the login and billed per token."""
-    return {k: v for k, v in os.environ.items() if k not in ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN')}
+    """The environment without API keys or Arena secrets: a key would be used before the login and billed per token."""
+    return scrub_subprocess_env()
 
 
 class ClaudeAdapter:

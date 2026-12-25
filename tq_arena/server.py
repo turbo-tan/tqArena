@@ -33,6 +33,7 @@ from .credentials import resolve as resolve_credential, validate_ref
 from .link_fetch import fetch_public_link, page_text, MAX_LINK_TEXT
 from .prompts import answer_without_tools, assistant_prompt, user_instructions
 from .admission import MAX_PARALLEL, engine_key
+from .redact import redact_secrets
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
@@ -744,7 +745,7 @@ async def search_test(req: Request):
             raise ValueError(result["error"])
         return {"ok": True, "results": result}
     except (ValueError, httpx.HTTPError) as exc:
-        raise HTTPException(502, str(exc)) from exc
+        raise HTTPException(502, redact_secrets(exc, [cfg.get("api_key")])) from exc
 
 
 @app.post("/api/tools/{sid}/restart", dependencies=HOST)
@@ -1113,12 +1114,8 @@ async def attachment(aid: str, inline: bool = False):
         data_dir() / "attachments" / (aid + ".bin"),
         media_type=info["mime"],
         filename=info["name"],
-        content_disposition_type=(
-            "inline"
-            if inline and info["mime"] in ("image/jpeg", "image/png", "image/webp")
-            else "attachment"
-        ),
-        headers={"X-Content-Type-Options": "nosniff"},
+        content_disposition_type="inline" if inline and info["mime"] in ("image/jpeg", "image/png", "image/webp") else "attachment",
+        headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"},
     )
 
 
@@ -1149,11 +1146,12 @@ def engine_error_text(eng, status, raw):
         reason = str(err) if err else ""
     except (ValueError, AttributeError):
         reason = "" if text.lstrip().startswith("<") else text
-    reason = " ".join(reason.split())
-    if eng.get("api_key") and len(str(eng["api_key"])) >= 6:
-        reason = reason.replace(str(eng["api_key"]), "[key]")
-    if len(reason) > 300:
-        reason = reason[:297] + "..."
+    extra = [eng.get("api_key")]
+    if eng.get("api_key_ref"):
+        try: extra.append(resolve_credential(eng["api_key_ref"]))
+        except Exception: pass
+    reason = redact_secrets(" ".join(reason.split()), extra)
+    if len(reason) > 300: reason = reason[:297] + "..."
     hint = _HTTP_HINTS.get(status) or ("The engine failed; check that the model server is running." if status >= 500
                                        else "The engine rejected the request; check the model and its settings in Engines.")
     name = eng.get("name") or eng.get("id") or "Engine"
@@ -1253,7 +1251,7 @@ async def _stream_once(client, eng, body, t0, state, request_headers=None):
             if chunk.get("error"):
                 err = chunk["error"]
                 err = (err.get("message") or str(err)) if isinstance(err, dict) else str(err)
-                raise EngineHTTPError(f"{eng.get('name') or eng.get('id') or 'Engine'} stopped with an error: {err[:300]}")
+                raise EngineHTTPError(f"{eng.get('name') or eng.get('id') or 'Engine'} stopped with an error: {redact_secrets(err, [eng.get('api_key')])[:300]}")
             if isinstance(chunk.get("usage"), dict):
                 state["usage"] = chunk["usage"]
             if isinstance(chunk.get("timings"), dict):

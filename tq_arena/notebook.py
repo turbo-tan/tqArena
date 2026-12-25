@@ -806,7 +806,7 @@ def install(server):
         # always a download: a kernel-written .html must not run in this origin
         return FileResponse(path, media_type=FILE_TYPES.get(path.suffix.lower(), "application/octet-stream"),
                             filename=path.name, content_disposition_type="attachment",
-                            headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
+                            headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", "Cache-Control": "no-store"})
 
     @router.post("/api/notebooks/{nid}/cells", status_code=201)
     async def add_cell(nid: str, req: Request):

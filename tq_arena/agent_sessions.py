@@ -23,6 +23,7 @@ from fastapi import APIRouter, HTTPException
 
 from . import agent_tools, chat_settings
 from .local_owner import host_routes
+from .redact import scrub_subprocess_env
 
 HEAD_BYTES, TAIL_BYTES = 256 * 1024, 64 * 1024
 MAX_LINE = 4 * 1024 * 1024       # a longer line holds pictures or a tool result, never something that was typed
@@ -298,8 +299,9 @@ def places(folder):
     """The folder and, in a git project, all its working copies: a session of one of them belongs to the project."""
     found = [Path(folder)]
     try:
-        out = subprocess.run(["git", "-C", str(folder), "worktree", "list", "--porcelain"], capture_output=True, text=True, timeout=5)
-        top = subprocess.run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=5)
+        git_env = scrub_subprocess_env(keep_git_auth=True)
+        out = subprocess.run(["git", "-C", str(folder), "-c", "core.fsmonitor=false", "-c", "protocol.ext.allow=never", "worktree", "list", "--porcelain"], capture_output=True, text=True, timeout=5, env=git_env)
+        top = subprocess.run(["git", "-C", str(folder), "-c", "core.fsmonitor=false", "-c", "protocol.ext.allow=never", "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=5, env=git_env)
         if out.returncode == 0 and top.returncode == 0 and Path(top.stdout.strip()) == Path(folder):
             found += [Path(line[9:]) for line in out.stdout.splitlines() if line.startswith("worktree ")]
     except (OSError, subprocess.TimeoutExpired):

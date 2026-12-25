@@ -11,22 +11,35 @@ import urllib.request
 from pathlib import Path
 
 from .listen import HOOK_FILES, listener_copy
+from .redact import redact_secrets
 from .startup import running
 
 OK, HINT, BAD = "ok", "hint", "problem"
 APPS = {"claude_code": ("Claude Code", "claude"), "codex": ("Codex", "codex"), "antigravity": ("Antigravity", "agy")}
 
 
+class _NoAuthRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is not None:
+            redirected.remove_header("Authorization")
+        return redirected
+
+
+_OPENER = urllib.request.build_opener(_NoAuthRedirect())
+
+
 def fetch(url, key=None):
     request = urllib.request.Request(url, headers={"Authorization": "Bearer " + key} if key else {})
-    with urllib.request.urlopen(request, timeout=5) as answer:
+    opener = _OPENER if key else urllib.request.build_opener()
+    with opener.open(request, timeout=5) as answer:
         return json.load(answer)
 
 
 def why(exc):
     if isinstance(getattr(exc, "reason", None), ssl.SSLCertVerificationError):
         return "its certificate is not trusted here; set SSL_CERT_FILE to the file of your certificate authority"
-    return str(getattr(exc, "reason", exc)) or type(exc).__name__
+    return redact_secrets(getattr(exc, "reason", exc) or type(exc).__name__)
 
 
 def program(url):

@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from . import agent_tools
 from .local_owner import host_routes
+from .redact import redact_secrets, scrub_subprocess_env
 
 MAX_FILES = 500
 MAX_DIFF = 200_000
@@ -31,7 +32,7 @@ class Refused(Exception):
 
 
 def run(folder, *command, env=None, ok=(0,), seconds=30):
-    settings = {**os.environ, "GIT_LITERAL_PATHSPECS": "1", "GIT_TERMINAL_PROMPT": "0", "GH_PROMPT_DISABLED": "1", "LC_ALL": "C", **(env or {})}
+    settings = {**scrub_subprocess_env(keep_git_auth=True), "GIT_LITERAL_PATHSPECS": "1", "GIT_TERMINAL_PROMPT": "0", "GH_PROMPT_DISABLED": "1", "LC_ALL": "C", **(env or {})}
     try:
         done = subprocess.run(command, cwd=folder, env=settings, capture_output=True, stdin=subprocess.DEVNULL, timeout=seconds)
     except FileNotFoundError:
@@ -39,14 +40,14 @@ def run(folder, *command, env=None, ok=(0,), seconds=30):
     except subprocess.TimeoutExpired:
         raise Refused(f"{command[0]} took longer than {seconds} seconds and was stopped.") from None
     if done.returncode not in ok:
-        said = (done.stderr or done.stdout).decode("utf-8", "replace").strip()
+        said = redact_secrets((done.stderr or done.stdout).decode("utf-8", "replace").strip())
         raise Refused(said[-2000:] or f"{command[0]} stopped with code {done.returncode}.")
     return done.stdout.decode("utf-8", "surrogateescape")
 
 
 def git(folder, *args, **more):
     # a repository may name programs to run while git only reads: not here
-    return run(folder, "git", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", *args, **more)
+    return run(folder, "git", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", "-c", "protocol.ext.allow=never", *args, **more)
 
 
 def quiet(folder, *args):

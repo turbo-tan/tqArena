@@ -7,6 +7,8 @@ import socket
 import ssl
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
+from .redact import parse_ip
+
 MAX_LINK_BYTES = 4 * 1024 * 1024
 MAX_LINK_TEXT = 120_000
 MAX_REDIRECTS = 4
@@ -84,14 +86,14 @@ def _safe_target(url, allow_local=False):
     host = parsed.hostname.encode("idna").decode("ascii").lower().rstrip(".")
     if not host or host in {"localhost", "localhost.localdomain"} or host.endswith((".localhost", ".local", ".internal", ".lan")):
         raise ValueError("Private network links are not supported")
-    try:
-        literal = ipaddress.ip_address(host)
+    literal = parse_ip(host)
+    if literal is not None:
         addresses = [str(literal)]
-    except ValueError:
+    else:
         try:
             addresses = list(dict.fromkeys(
-                result[4][0].split("%", 1)[0]
-                for result in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+                str(ip) for result in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+                if (ip := parse_ip(result[4][0])) is not None
             ))
         except OSError as exc:
             raise ValueError("Could not resolve the link host") from exc

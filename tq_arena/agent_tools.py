@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from . import image_gen
 from .link_fetch import fetch_public_link, page_text
+from .redact import parse_ip, scrub_subprocess_env
 
 
 def _schema(name, description, field=None):
@@ -41,21 +42,22 @@ def allowed_engine(engine, model, *, local_only=False):
     parsed = urlsplit(url)
     if parsed.scheme not in {"http", "https"} or parsed.username or parsed.password or parsed.query or parsed.fragment:
         return False
-    host = parsed.hostname
+    host = (parsed.hostname or "").rstrip(".")
     # an llm-router that picks local models itself (TQ_ARENA_ROUTER=http://host:port/v1): only its routing names
     router = urlsplit(os.getenv("TQ_ARENA_ROUTER", ""))
-    if router.hostname and (host, parsed.port) == (router.hostname, router.port):
+    if router.hostname and (host.lower(), parsed.port) == (router.hostname.rstrip(".").lower(), router.port):
         return parsed.path.rstrip("/") == "/v1" and model in ({"auto-local"} if local_only else {"auto", "auto-local"})
-    if host == "localhost":
+    if host.lower() == "localhost":
         return engine.get("kind") == "tqllm"
-    try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
+    ip = parse_ip(host)
+    if ip is None:
         return False
     if os.getenv("TQ_ARENA_TEST_MODE") == "1" and ip.is_loopback:
         return True
     networks = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")
-    return engine.get("kind") == "tqllm" and (ip.is_loopback or any(ip in ipaddress.ip_network(n) for n in networks))
+    return engine.get("kind") == "tqllm" and (
+        ip.is_loopback or any(ip.version == net.version and ip in net for net in (ipaddress.ip_network(n) for n in networks))
+    )
 
 
 async def read(name, args, messages):
@@ -252,7 +254,7 @@ def _run_ws_sync(name: str, args: dict, work: Path, mode: str) -> str:
         cmd = str(args.get("command") or "").strip()
         if not cmd:
             raise ValueError("Empty command")
-        env = {k: v for k, v in os.environ.items() if not re.search(r"KEY|TOKEN|SECRET|PASSWORD", k)}
+        env = scrub_subprocess_env(keep_git_auth=True)
         proc = subprocess.Popen(
             cmd,
             shell=True,

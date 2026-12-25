@@ -16,6 +16,7 @@ from fastapi import Depends, HTTPException
 from starlette.requests import HTTPConnection
 
 from .auth import local_host, same_site
+from .redact import is_canonical_loopback
 from .vault import VaultUnavailable
 
 DEFAULT_UNLOCK_FILE = Path("~/.config/tq-arena/unlock").expanduser()
@@ -95,16 +96,8 @@ def enable(app, vault, unlock_file=None):
     return username
 
 
-LOOPBACK = {"127.0.0.1", "::1", "localhost"}
-
-
 def is_loopback(host):
-    host = (host or "").strip().lower()
-    if host.startswith("["):
-        host = host[1:].split("]")[0]
-    elif host.count(":") == 1:
-        host = host.split(":")[0]
-    return host in LOOPBACK
+    return is_canonical_loopback(host)
 
 
 def host_owner(server, refusal, team_refusal=None, remote_env=None):

@@ -7,6 +7,8 @@ from pathlib import Path
 import tempfile
 import tomllib
 
+from .redact import scrub_subprocess_env
+
 
 class CodexRPC:
     def __init__(self, process):
@@ -50,7 +52,7 @@ async def app_server(executable=None):
         try:
             process = await asyncio.create_subprocess_exec(
                 executable, 'app-server', '--listen', 'stdio://',
-                cwd=cwd, stdin=asyncio.subprocess.PIPE,
+                cwd=cwd, env=scrub_subprocess_env(), stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
                 limit=8 * 1024 * 1024,
             )
@@ -116,11 +118,12 @@ class CodexAdapter:
         async with app_server(engine.get("executable")) as (rpc, _):
             account = await rpc.request('account/read', {'refreshToken': False})
             if not account.get('account'):
-                raise ValueError('Sign in with codex login on the tqArena computer first')
+                hint = ' (tqArena does not pass a shell OPENAI_API_KEY; sign in with codex login --with-api-key or OAuth)' if os.environ.get('OPENAI_API_KEY') else ''
+                raise ValueError('Sign in with codex login on the tqArena computer first' + hint)
             models, cursor = [], None
             for _ in range(20):
                 result = await rpc.request('model/list', {'limit': 100, 'cursor': cursor})
-                models.extend({'id': m.get('model', m['id']), 'capabilities': {'vision': 'image' in m.get('inputModalities', []), 'tools': False, 'reasoning': True, 'reasoning_effort': True}} for m in result.get('data', []))
+                models.extend({'id': m['model'] if 'model' in m else m['id'], 'capabilities': {'vision': 'image' in m.get('inputModalities', []), 'tools': False, 'reasoning': True, 'reasoning_effort': True}} for m in result.get('data', []))
                 cursor = result.get('nextCursor')
                 if not cursor:
                     break

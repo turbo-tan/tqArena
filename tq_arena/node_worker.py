@@ -17,6 +17,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from .redact import parse_ip
+
 POLL_INTERVAL = 2
 HTTP_TIMEOUT = 3
 STOP_MARGIN = 5
@@ -27,10 +29,8 @@ def hub_url(value):
     if not url.hostname or url.username or url.password or url.query or url.fragment or url.path not in ("", "/"):
         raise ValueError("Hub must be a URL origin")
     if url.scheme != "https":
-        try:
-            loopback = ipaddress.ip_address(url.hostname).is_loopback
-        except ValueError:
-            loopback = False
+        ip = parse_ip(url.hostname)
+        loopback = bool(ip and ip.is_loopback)
         if url.scheme != "http" or not loopback:
             raise ValueError("Hub must use HTTPS")
     return value.rstrip("/")

@@ -17,6 +17,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from .redact import parse_ip
+
 PROVIDERS = ("hindsight", "builtin", "none")
 DEFAULT = {"provider": "hindsight", "url": "", "key_file": "", "project_sync": False, "embedding_engine_id": "", "embedding_model": ""}  # hindsight without a URL falls back to builtin
 
@@ -100,13 +102,12 @@ def validate(value):
             raise ValueError("Key file not found")
         if value["project_sync"]:
             parsed = urlsplit(value["url"])
-            try:
-                host = ipaddress.ip_address(parsed.hostname)
-            except ValueError as exc:
-                raise ValueError("Project Hindsight needs a local IP address") from exc
+            host = parse_ip(parsed.hostname)
+            if host is None:
+                raise ValueError("Project Hindsight needs a local IP address")
             local = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")
             if parsed.username or parsed.password or parsed.query or parsed.fragment or not (
-                host.is_loopback or any(host in ipaddress.ip_network(net) for net in local)
+                host.is_loopback or any(host.version == net.version and host in net for net in (ipaddress.ip_network(n) for n in local))
             ):
                 raise ValueError("Project Hindsight needs a local URL without credentials")
     for field in ("embedding_engine_id", "embedding_model"):

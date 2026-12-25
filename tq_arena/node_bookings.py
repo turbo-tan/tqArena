@@ -1,5 +1,4 @@
 """Owner-managed Ops bookings and an outbound-only node lease protocol."""
-import ipaddress
 import re
 import secrets
 import time
@@ -13,6 +12,7 @@ from typing import Literal
 from .booking_recurrence import RepeatBooking
 from .local_owner import host_routes
 from .provider import digest
+from .redact import parse_ip
 from .team import CURRENT
 
 POLL_PATH = "/node/v1/poll"
@@ -87,8 +87,8 @@ def install(server, ops):
     def secure(req):
         if req.url.scheme == "https":
             return
-        ip = req.client.host if req.client else ""
-        if server.TEST_MODE and ip and ipaddress.ip_address(ip).is_loopback:
+        client = parse_ip(req.client.host if req.client else "")
+        if server.TEST_MODE and client and client.is_loopback:
             return
         raise HTTPException(403, "Use HTTPS for node credentials")
 

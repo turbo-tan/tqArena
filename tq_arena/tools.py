@@ -9,6 +9,8 @@ from contextlib import AsyncExitStack
 
 import httpx
 
+from .redact import redact_secrets
+
 WEB_SEARCH_SCHEMA = {
     "type": "function",
     "function": {
@@ -50,7 +52,7 @@ async def web_search(query: str, max_results: int = 5, cfg: dict | None = None) 
                 for i in range(max_results)
             ]
         )
-    async with httpx.AsyncClient(timeout=15, follow_redirects=True) as c:
+    async with httpx.AsyncClient(timeout=15, follow_redirects=(provider == "duckduckgo")) as c:
         if provider == "searxng":
             url = (cfg.get("url") or "").strip().rstrip("/")
             if not url:
