@@ -26,7 +26,8 @@ Built-in workers run on a local model and have a limit on steps and time.
 
 ## Task cards
 A Room gets a card with `PUT /api/rooms/{rid}/task` (fields: title, goal, description, gate {check, target}, owner,
-needs {resource, machine, hours}, priority 0-9, branch, commit, results, labels, plan; `state` moves it).
+needs {resource, machine, hours}, priority 0-9, branch, commit, results, labels, plan; `state` moves it; `note` is a comment
+that goes with the move, so that an agent never starts on half of it).
 States: queued -> claimed -> planned -> building -> gating -> review -> done, plus blocked (resumes where it stopped)
 and cancelled; review -> building is allowed for rework. Arena checks only what it can check:
 plan before `planned`, commit before `gating` (a task without a branch, coding session or container may write `results`

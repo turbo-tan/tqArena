@@ -9,7 +9,8 @@ A model knows only what it learned in training. With these two tools it can look
 3. Ask your question. The model decides whether it searches. "Search the web" in your question helps.
 4. The answer shows the searches. Open one to see the pages it found.
 
-Both switches belong to this chat. A new chat starts without them.
+Both switches belong to this chat. A new chat starts without them. A [Room](rooms.md) has the same switches for all its models; a new
+Room starts with Web search on.
 
 ## One page that you know
 

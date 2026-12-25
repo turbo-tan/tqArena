@@ -56,8 +56,9 @@ class Scripted:
         for slug in roles:
             self.store.put_room_participant(self.rid, dict(slug=slug, profile_id='p', role=roles[slug], card={}, muted=False, pinned=False, budget={'cooldown': 0, 'max_tokens': 100}))
         self.steps, self.verdicts = [], list(verdicts)
+        self.m.contexts[self.rid] = ({}, {})
 
-        async def speak(rid, p, synthesize=False, directive=None):
+        async def speak(rid, p, synthesize=False, directive=None, given=None):
             self.steps.append((p['slug'], 'synth' if synthesize else directive.split('.')[0][:30]))
             if p['slug'] == 'orc':
                 text = '```json\n[{"id":"T1","title":"A","owner":"w1"},{"id":"T2","title":"B","owner":"w2"}]\n```'

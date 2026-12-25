@@ -38,6 +38,22 @@ it, for questions that belong to no task.
 
 Someone else joins when an answer names them, if **Replies between models** allows it.
 
+## Search the web and other tools
+
+Press **+** beside the message box. Under **In this Room the models may use** are Web search, Pictures, Read web pages and your
+tool servers. They work as in a [chat](web-search.md), and an answer shows its searches and their pages.
+
+- A new Room starts with **Web search** on. You see that above the message box; the cross there switches it off. Rooms from before,
+  and the threads of tasks, start with nothing on.
+- The choice is kept with the Room and counts for all its models, from the next answer. Every window on the same Room shows a change
+  at once. A copy of a Room, or a Room made from a chat, starts like a new one.
+- What the profile of a person allows stays allowed for that person, also when it is off here.
+- What is switched off in Add-ins is off here too, and the menu says so.
+- A model that cannot use tools answers without them. The menu names it. Read web pages and Pictures need a tqLLM model on your own
+  computers.
+- Connected agents such as Claude Code use their own tools and get none of these.
+- Other accounts can switch on only what the owner gave them.
+
 ## Room settings
 
 | Setting | What it does |
@@ -61,7 +77,7 @@ use them.
 - Thinking is shown separately and is not sent to the other people.
 - An answer that repeats an earlier one word for word is folded. The full text stays in the log.
 - Long discussions: when older messages no longer fit, the models get a note that something was left out.
-- A profile can give a person tools. The most a Room can hold is in [Production](production.md#room-operational-limits).
+- A profile can give one person more tools than the others. The most a Room can hold is in [Production](production.md#room-operational-limits).
 
 ## Several models on one GPU
 

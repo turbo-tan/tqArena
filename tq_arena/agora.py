@@ -10,8 +10,7 @@ from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisco
 import httpx
 
 from .admission import EngineAdmission
-from . import agent_tools, crew, image_gen, room_agents, synthesis
-from .chat_settings import off_tools
+from . import agent_tools, crew, room_agents, room_tools, synthesis
 from .local_owner import host_owner
 from .prompts import answer_without_tools, assistant_prompt, user_instructions
 
@@ -195,7 +194,8 @@ class RoomManager:
         r = self.server.get_store().room(rid)
         if r is None:
             raise HTTPException(404, "Room not found")
-        return r | {"running": rid in self.tasks and not self.tasks[rid].done(), "agents": room_agents.members(self.server.get_store(), rid)}
+        return r | {"running": rid in self.tasks and not self.tasks[rid].done(), "agents": room_agents.members(self.server.get_store(), rid),
+                    "tools": room_tools.chosen(self.server.get_store(), rid)}
 
     def emit(self, rid, event):
         loom = getattr(self.server, "loom", None)
@@ -402,12 +402,15 @@ class RoomManager:
         cfg = crew.validate_crew(self.room(rid)["settings"].get("crew") or {})
         left = {"n": cfg["max_turns"]}
 
-        async def say(p, phase, **kw):
+        async def say(p, phase, given=None, **kw):
             if left["n"] <= 0:
                 raise RuntimeError("crew turn limit reached; /crew reset and raise max_turns to continue")
             left["n"] -= 1
-            return await self.speak(rid, p, directive=crew.directive(phase, **kw))
+            return await self.speak(rid, p, directive=crew.directive(phase, **kw), given=given)
         return say, cfg
+
+    async def offers(self, rid, speakers):
+        return await room_tools.offers(self.server, rid, speakers, self.contexts[rid], self.room(rid)["messages"])
 
     async def crew_plan(self, rid, goal):
         say, cfg = self.crew_budget(rid)
@@ -415,7 +418,7 @@ class RoomManager:
         workers = crew.members(room, "worker")
         explorers = [self.crew_member(rid, "explorer", i) for i in range(len(crew.members(room, "explorer")))]
         if explorers:
-            await asyncio.gather(*(say(p, "explore", goal=goal) for p in explorers))
+            await asyncio.gather(*(say(p, "explore", given=g, goal=goal) for p, g in zip(explorers, await self.offers(rid, explorers))))
         reply = await say(self.crew_member(rid, "orchestrator"), "plan", goal=goal, workers=workers, max_tasks=12)
         tasks = crew.parse_plan((reply or {}).get("content", ""), workers)
         if not tasks:
@@ -438,12 +441,14 @@ class RoomManager:
                 await asyncio.gather(*(self.crew_remote(rid, slug, cfg["runner"], crew.work_prompt(
                     goal, "; ".join(f"{t['id']} {t['title']}" for t in ts), notes)) for slug, ts in by_owner.items()))
             else:
-                await asyncio.gather(*(say(self.crew_member_by_slug(rid, slug), "work", goal=goal, revision=rnd > 0,
-                                           tasks="; ".join(f"{t['id']} {t['title']}" for t in ts)) for slug, ts in by_owner.items()))
+                at_work = [self.crew_member_by_slug(rid, slug) for slug in by_owner]
+                await asyncio.gather(*(say(p, "work", given=g, goal=goal, revision=rnd > 0,
+                                           tasks="; ".join(f"{t['id']} {t['title']}" for t in by_owner[p["slug"]]))
+                                       for p, g in zip(at_work, await self.offers(rid, at_work))))
             if not reviewers:
                 approved = True
                 break
-            replies = await asyncio.gather(*(say(p, "review", goal=goal) for p in reviewers))
+            replies = await asyncio.gather(*(say(p, "review", given=g, goal=goal) for p, g in zip(reviewers, await self.offers(rid, reviewers))))
             if all(crew.verdict((r or {}).get("content", "")) == "approve" for r in replies):
                 approved = True
                 break
@@ -495,7 +500,7 @@ class RoomManager:
     def crew_member_by_slug(self, rid, slug):
         return next(p for p in self.room(rid)["participants"] if p["slug"] == slug)
 
-    async def speak(self, rid, p, synthesize=False, directive=None, *, messages_override=None, param_overrides=None, kind_override=None, skip_anti_echo=False, allow_tools=True):
+    async def speak(self, rid, p, synthesize=False, directive=None, *, messages_override=None, param_overrides=None, kind_override=None, skip_anti_echo=False, allow_tools=True, given=None):
         s = self.server
         profiles, engines = self.contexts[rid]
         profile = profiles.get(p["profile_id"])
@@ -512,21 +517,9 @@ class RoomManager:
             params=dict(params)
             params['max_tokens']=min(params.get('max_tokens') or member.get('max_tokens',2048),member.get('max_tokens',2048))
         cfg = s.load_config()
-        off = off_tools(cfg)
-        selected_tools = [t for t in profile.get("tools", []) if t not in off] if allow_tools else []
-        tools = ([s.WEB_SEARCH_SCHEMA] if "web_search" in selected_tools else [])
-        if any(n in selected_tools for n in agent_tools.SCHEMAS) and not agent_tools.allowed_engine(eng, profile.get("model") or eng.get("model")):
-            raise ValueError("Agent tools require a local tqserve or the fleet router")
-        turns = self.room(rid)["messages"]
-        last = max((i for i, m in enumerate(turns) if m["author"] == "human"), default=0)
-        asked = turns[last]["content"] if turns else ""
-        answered = next((m["content"] for m in reversed(turns[:last]) if m["author"] != "human"), "")
-        tools.extend(v for k, v in agent_tools.SCHEMAS.items() if k in selected_tools
-                     and not (k == image_gen.NAME and image_gen.wants_code(asked, answered)))
-        mcp_ids = {t[4:] for t in selected_tools if t.startswith("mcp:")}
-        if mcp_ids:
-            tools += s.pool.schemas(mcp_ids)
-        allowed = {t["function"]["name"] for t in tools}
+        if given is None:  # a draft brings the tools that its prompt names
+            given = await room_tools.offer(s, rid, eng, profile, self.room(rid)["messages"]) if allow_tools else room_tools.Offer()
+        tools = given.schemas
         messages = list(messages_override) if messages_override is not None else render_thread(self.room(rid), p, profile, synthesize, tools, getattr(s, "_wire_message", None), directive)
         body = {"model": profile["model"] or eng.get("model", ""), "messages": messages,
                 "stream": True, "stream_options": {"include_usage": True},
@@ -584,7 +577,7 @@ class RoomManager:
                     state.update(usage=None, timings=None, tool_calls=[], finish=None, saw_done=False)
                     round_content = ""
                     body["max_tokens"] = remaining_tokens
-                    async for raw in s._stream_once(client, eng, body, t0, state):
+                    async for raw in room_tools.stream(s, client, eng, body, t0, state, given):
                         event = json.loads(raw.removeprefix("data: ").strip())
                         if event["type"] in ("content", "reasoning") and len(content) + len(reasoning) + len(event["text"]) > MAX_OUTPUT_CHARS:
                             raise ValueError("Model output exceeded the room size limit")
@@ -617,6 +610,7 @@ class RoomManager:
                     wire_calls = [{"id": c["id"] or uuid.uuid4().hex, "type": "function",
                                    "function": {"name": c["name"], "arguments": c["arguments"]}} for c in calls]
                     body["messages"].append({"role": "assistant", "content": round_content or None, "tool_calls": wire_calls})
+                    allowed = {t["function"]["name"] for t in given.schemas}  # none after a server refused them
                     for call in wire_calls:
                         name = call["function"]["name"]
                         if name not in allowed:
@@ -666,7 +660,7 @@ class RoomManager:
             stored = f"@{p['slug']} repeats an earlier point." if duplicate else content
             run = dict(id=run_id, ts=time.time(), session_id=rid, group_id=rid, pane=0,
                 engine=eng["id"], engine_name=eng.get("name"), model=body["model"], prompt=prompt_text,
-                params=params | {"max_tokens": min(p["budget"]["max_tokens"], params.get("max_tokens") or p["budget"]["max_tokens"])}, tools=selected_tools, metrics=metrics, error=error, reasoning=reasoning, content=content)
+                params=params | {"max_tokens": min(p["budget"]["max_tokens"], params.get("max_tokens") or p["budget"]["max_tokens"])}, tools=given.selected, metrics=metrics, error=error, reasoning=reasoning, content=content)
             msg = s.get_store().finish_room_run(rid, run, status, kind, stored,
                 mentions(content, [x["slug"] for x in room["participants"]]))
             self.emit(rid, {"type": "message", "message": msg})
@@ -685,21 +679,12 @@ class RoomManager:
             critic = synthesis.pick_critic(room, cfg, chair)
             self.note(rid, f"Synthesis Loop: running {len(solvers)} blind parallel drafts...")
 
-            async def run_one_draft(solver):
+            async def run_one_draft(solver, given):
                 p = solver["participant"]
                 prof = profiles[p["profile_id"]]
-                selected_tools = prof.get("tools", [])
-                if selected_tools:
-                    off = off_tools(self.server.load_config())
-                    selected_tools = [t for t in selected_tools if t not in off]
-                draft_tools = [self.server.WEB_SEARCH_SCHEMA] if "web_search" in selected_tools else []
-                draft_tools.extend(v for k, v in agent_tools.SCHEMAS.items() if k in selected_tools)
-                mcp_ids = {t[4:] for t in selected_tools if t.startswith("mcp:")}
-                if mcp_ids and getattr(self.server, "pool", None) is not None:
-                    draft_tools += self.server.pool.schemas(mcp_ids)
                 msgs = synthesis.build_draft_messages(
                     room, prompt_msg, solver, prof,
-                    tools=draft_tools,
+                    tools=given.schemas if given else (),
                     attachment_wire=getattr(self.server, "_wire_message", None),
                     assistant_prompt_fn=assistant_prompt,
                 )
@@ -711,6 +696,7 @@ class RoomManager:
                     param_overrides={"seed": solver["seed"], "temperature": 0.6 if temp in (None, "") else temp},
                     kind_override="synth_draft",
                     skip_anti_echo=True,
+                    given=given,
                 )
                 if msg is None:
                     return None
@@ -726,7 +712,8 @@ class RoomManager:
                     "wall_s": round(time.perf_counter() - d_t0, 2),
                 }
 
-            draft_results = await asyncio.gather(*(run_one_draft(s) for s in solvers), return_exceptions=True)
+            given = await self.offers(rid, [s["participant"] for s in solvers])
+            draft_results = await asyncio.gather(*(run_one_draft(s, g) for s, g in zip(solvers, given)), return_exceptions=True)
             draft_wall_s = round(time.perf_counter() - t0, 2)
             drafts = []
             for solver, res in zip(solvers, draft_results):
@@ -860,7 +847,8 @@ class RoomManager:
                 self.emit(rid, {"type": "route", "decisions": decision})
                 next_message = None
                 speakers = selected[:remaining]
-                replies = await asyncio.gather(*(self.speak(rid, p) for p in speakers), return_exceptions=True)
+                given = await self.offers(rid, speakers)
+                replies = await asyncio.gather(*(self.speak(rid, p, given=g) for p, g in zip(speakers, given)), return_exceptions=True)
                 for p, reply in zip(speakers, replies):
                     if isinstance(reply, BaseException):
                         self.emit(rid, {"type": "error", "participant": p["slug"], "message": str(reply)})
@@ -920,9 +908,9 @@ def install(server):
                 raise ValueError("Room to copy participants from was not found")
             initial_settings = settings(value.get("settings", source_room["settings"] | {"pinned": False} if source_room else {}))
             check_runner(req, initial_settings, source_room)
-            return server.get_store().create_room(
+            return room_tools.begin(server, server.get_store().create_room(
                 initial_settings, sid, clone_participants_from=source
-            )
+            ))
         except (ValueError, TypeError, AttributeError) as exc:
             raise HTTPException(422, str(exc)) from exc
 
@@ -990,7 +978,7 @@ def install(server):
                 rules,
                 sid,
             )
-            rid = created["id"]
+            rid = room_tools.begin(server, created)["id"]
             sess = store.session(sid) if sid else None
             pane_id = body.get("pane_id")
             history_msgs = []
@@ -1062,6 +1050,7 @@ def install(server):
         if not server.get_store().delete_room(rid):
             raise HTTPException(404, "Room not found")
         server.workspace.forget("room:"+rid)
+        room_tools.forget(server.get_store(), rid)
         manager.contexts.pop(rid, None)
         manager.emit(rid, {"type": "room_deleted", "room_id": rid})
         return {"ok": True}
@@ -1316,4 +1305,5 @@ def install(server):
                 manager.subscribers.pop(rid, None)
 
     server.app.include_router(router)
+    room_tools.install(server, manager)
     return manager

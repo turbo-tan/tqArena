@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 CODE, PAGES = ROOT / "tq_arena", ROOT / "static"
-LIMITS = {"tq_arena/server.py": 2349, "static/index.html": 4401, "static/loom.html": 1078}
+LIMITS = {"tq_arena/server.py": 2349, "static/index.html": 4377, "static/loom.html": 1078}
 ROUTES_IN_SERVER = 46
 MODULE, SCRIPT, PAGE = 1320, 600, 600
 

@@ -5,6 +5,7 @@ import html
 import json
 import os
 import re
+import uuid
 from contextlib import AsyncExitStack
 
 import httpx
@@ -28,6 +29,17 @@ WEB_SEARCH_SCHEMA = {
         },
     },
 }
+
+
+def own_ids(calls, state):
+    """An id for every tool call that no other call of the same answer has. Some servers, tqserve too, start at call_0 again in
+    each step, and the page and the history find a result by its id. "state" lives as long as the answer."""
+    seen = state.setdefault("call_ids", set())
+    for call in calls:
+        if not call["id"] or call["id"] in seen:
+            call["id"] = uuid.uuid4().hex
+        seen.add(call["id"])
+    return calls
 
 
 async def web_search(query: str, max_results: int = 5, cfg: dict | None = None) -> str:

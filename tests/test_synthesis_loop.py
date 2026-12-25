@@ -104,7 +104,7 @@ class ScriptedSynthesisRoom:
         self.critic_reply = critic_reply
         self.chair_r2 = chair_r2
 
-        async def fake_speak(rid, p, synthesize=False, directive=None, *, messages_override=None, param_overrides=None, kind_override=None, skip_anti_echo=False, allow_tools=True):
+        async def fake_speak(rid, p, synthesize=False, directive=None, *, messages_override=None, param_overrides=None, kind_override=None, skip_anti_echo=False, allow_tools=True, given=None):
             self.calls.append({'slug': p['slug'], 'kind': kind_override, 'messages': messages_override, 'params': param_overrides})
             if kind_override == 'synth_draft':
                 text = self.draft_replies.pop(0)

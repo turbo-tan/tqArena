@@ -297,7 +297,7 @@
     if(!settingsDirty||switched){el('roomChair').value=r.settings.chair;el('roomSpeakers').value=r.settings.speakers;el('roomLimit').value=r.settings.reply_limit;el('roomSynthEnabled').checked=Boolean(syn.enabled);el('roomSynthDrafts').value=String(syn.drafts||3);el('roomSynthAdaptive').checked=syn.adaptive_r2!==false;el('roomSynthAnonymize').checked=syn.anonymize!==false;el('roomSynthCritic').value=syn.critic||'auto';}
     el('roomLoopToggle').setAttribute('aria-checked',String(Boolean(syn.enabled)));
     roomPlaceholder();
-    segSync();el('roomSummary').textContent=roomSummaryText(r);renderPeople(r);renderCrewPane(r,switched);renderCrewBar(r);renderRoomStart(r);roomAgents.watch(r);
+    segSync();el('roomSummary').textContent=roomSummaryText(r);renderPeople(r);renderCrewPane(r,switched);renderCrewBar(r);renderRoomStart(r);roomAgents.watch(r);roomTools.draw(r);
     el('roomDelete').disabled=r.running;status(r.running?'Working...':'Ready');updateActions();
     if(!followRoom)thread.scrollTop=oldTop;latest();
     // Something new since the last visit: start there, not at the end.
@@ -312,7 +312,7 @@ syncRoomMenu();
   async function why() {const id=roomId;if(id){const d=await request('/api/rooms/'+id+'/decisions');if(roomId===id)el('roomWhy').textContent=d.decisions.slice(-20).map(x=>decisionText(x.body)).join('\n');}}
   async function connect() {
     const token=++generation;if(socket)socket.close();
-    if(!roomId){current=null;renderedRoomId='';roomDraftAttachments=[];renderRoomAttachments();el('roomThread').replaceChildren(ui.empty('In a Room, several models and agents share one discussion with you.',ui.el('button',{class:'pri',icon:'plus',onclick:()=>el('roomNew').click()},'New room')));el('roomMembers').replaceChildren();el('roomPrompt').value='';roomSheet(false);for(const id of ['roomSend','roomMerge','roomStop','roomSave','roomDelete','roomAttachFiles','roomAttachLink'])el(id).disabled=true;status('');syncRoomMenu();arenaShell.sync();return;}
+    if(!roomId){current=null;roomTools.draw(null);renderedRoomId='';roomDraftAttachments=[];renderRoomAttachments();el('roomThread').replaceChildren(ui.empty('In a Room, several models and agents share one discussion with you.',ui.el('button',{class:'pri',icon:'plus',onclick:()=>el('roomNew').click()},'New room')));el('roomMembers').replaceChildren();el('roomPrompt').value='';roomSheet(false);for(const id of ['roomSend','roomMerge','roomStop','roomSave','roomDelete','roomAttachFiles','roomAttachLink'])el(id).disabled=true;status('');syncRoomMenu();arenaShell.sync();return;}
     arenaShell.roomAddress(roomId);await refresh();await why();
     if(token!==generation||!enabled)return;
     socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/api/rooms/'+roomId+'/ws');
@@ -320,6 +320,7 @@ syncRoomMenu();
       if(token!==generation)return;const e=JSON.parse(event.data);
       if(e.type==='room_deleted'){++generation;socket.close();localStorage.removeItem(draftKey(roomId));roomId='';lists().then(()=>{localStorage.setItem('tqa.room.id',roomId);arenaShell.refresh();return connect();}).catch(x=>status(x.message));return;}
       if(e.type==='snapshot'){render(e.room);return;}
+      if(e.type==='tools'){roomTools.arrived(roomId,e.tools);return;}
       if(e.type==='speaker_start'){if(current)current.running=true;updateActions();status(e.participant+' is writing...');return;}
       if(['content','reasoning','tool_call','tool_result'].includes(e.type)){
         const saved=current?.messages.find(m=>m.run_id===e.run_id);if(saved&&saved.status!=='running')return;
@@ -438,7 +439,7 @@ syncRoomMenu();
   // Who can answer this message: those it names, or everybody who is not paused.
   function peopleFor(text){
     const all=(current?.participants||[]).filter(p=>!p.muted),named=all.filter(p=>new RegExp('(^|[^\\w.-])@'+p.slug+'(?![\\w-])','i').test(text));
-    return (named.length?named:all).map(p=>({slug:p.slug,name:shownName(p.slug),named:named.length>0,profile:modelProfiles.find(x=>x.id===p.profile_id)}));
+    return (named.length?named:all).map(p=>({slug:p.slug,name:shownName(p.slug),named:named.length>0,profile:modelProfiles.find(x=>x.id===p.profile_id)})).map(p=>({...p,tools:[...(p.profile?.tools||[]),...(current.tools||[])]}));
   }
   window.askArenaRoom=text=>{setDraft(text);return run(()=>sendRoom(true))();};
   async function sendRoom(plain=false){
@@ -460,7 +461,7 @@ syncRoomMenu();
   }
   el('roomSend').onclick=run(()=>sendRoom());
   el('roomMerge').onclick=run(async()=>{await request('/api/rooms/'+roomId+'/synthesize','POST',{});await refresh();});
-  ui.menu(el('roomPlus'),el('roomPlusMenu'));
+  ui.menu(el('roomPlus'),el('roomPlusMenu'),{onOpen:roomTools.open});
   el('roomSynthTop').onclick=()=>el('roomMerge').click();
   el('roomMenuClear').onclick=run(async()=>{
     const id=roomId;if(!id||!await ui.confirm({title:'Clear all messages?',text:'The people and the rules of this room stay. The messages cannot be brought back.',action:'Clear messages'}))return;

@@ -62,7 +62,7 @@ window.pictures = (() => {
         [ui.el("button", {class: "pri", onclick: () => { closeCard(); $("#quickBrowse").click(); }}, "Choose another model"), code, plain]);
       return "stop";
     }
-    if (people && !people.some(person => person.profile?.tools.includes("generate_image"))) {
+    if (people && !people.some(person => person.tools.includes("generate_image"))) {
       const person = people.find(item => item.profile);
       // The answer then comes from the person who can do it.
       const allow = person && ui.el("button", {class: "pri picture-allow", icon: "picture", onclick: () => ui.busy(allow, "Switching on...", async () => {

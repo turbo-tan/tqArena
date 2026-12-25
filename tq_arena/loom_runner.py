@@ -36,6 +36,12 @@ SYSTEM = (
 )
 
 
+def outdated(event, states):
+    """A move ("review -> building") of a task that has moved on since. The agent worked on it in the run before, so this would
+    start finished work again. Comments and edits stay: they can say something the agent has not read yet."""
+    return event.get("type") == "task" and " -> " in (event.get("note") or "") and event["state"] != states.get(event["task_id"])
+
+
 class TaskBudget:
     """Keep usage separate from editable cards so reassignment preserves the budget."""
 
@@ -169,7 +175,8 @@ class ModelAgents:
         if getattr(self.s, "ops", None):
             inactive.update(event["task_id"] for event in events
                             if event.get("task_id") and self.loom.store().ops_task_booked(event["task_id"]))
-        events = [event for event in events if event.get("task_id") not in inactive]
+        states = {c["id"]: c["state"] for c in cards}
+        events = [event for event in events if event.get("task_id") not in inactive and not outdated(event, states)]
         if not events:
             self.loom.store().control_put("loom_cursor", name, {"read": last_event})
             return

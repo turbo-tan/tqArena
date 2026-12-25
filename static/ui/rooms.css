@@ -111,7 +111,7 @@ body:not(.easy) #roomView{max-width:none}
   #roomAgentsLine .calm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #roomComposer{grid-template-columns:auto minmax(0,1fr) auto;align-items:end;gap:0 4px;padding:5px;border-radius:28px}
   #roomComposer>.row{display:contents}
-  #roomComposer>:is(#roomAttachments,.room-link-entry){grid-column:1/-1;padding:4px}
+  #roomComposer>:is(#roomToolChips,#roomAttachments,.room-link-entry){grid-column:1/-1;padding:4px}
   #roomPlus{grid-column:1;grid-row:9}#roomPrompt{grid-column:2;grid-row:9}#roomComposer :is(#roomSend,#roomStop){grid-column:3;grid-row:9}
   #roomComposer:has(#roomStop:not([hidden])) #roomSend{display:none}
   #roomComposer:not(.open) #roomPrompt{height:44px!important;overflow:hidden;white-space:nowrap}

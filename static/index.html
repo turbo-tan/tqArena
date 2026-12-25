@@ -149,7 +149,7 @@
     <label class="field" hidden><span class="sr-only">Search add-ins</span><input type="search" id="addinsSearch" placeholder="Search add-ins" autocomplete="off"></label>
     <p id="addinsNothing" class="help" role="status" hidden>Nothing found.</p>
     <section class="addin-group" aria-labelledby="addinToolsTitle">
-      <div class="section-head"><div><h2 id="addinToolsTitle">Tools for models</h2><p class="help">Here you choose what tqArena offers. To use a tool, press + in the chat and switch it on there.</p></div></div>
+      <div class="section-head"><div><h2 id="addinToolsTitle">Tools for models</h2><p class="help">Here you choose what tqArena offers. To use a tool, press + in the chat or Room and switch it on there.</p></div></div>
       <div id="addinTools" class="card-grid"></div>
     </section>
     <section class="addin-group" aria-labelledby="addinServersTitle">
@@ -377,7 +377,7 @@
     <button id="cmpReload" data-icon="retry">Reload all</button><button class="icon ghost" id="cmpClose" data-icon="close" aria-label="Close side by side preview"></button></div>
   <div class="cols" id="cmpCols"></div>
 </div></div>
-<script src="/static/ui/ui.js"></script>
+<script src="/static/ui/ui.js"></script><script src="/static/ui/tool-menu.js"></script>
 <script src="/static/ui/scene.js"></script>
 <script src="/static/ui/agent-status.js"></script><script src="/static/ui/switcher.js"></script><script src="/static/ui/thread-view.js"></script><script src="/static/ui/task-bar.js"></script><script src="/static/ui/shell.js"></script>
 <script src="/static/ui/sign-in.js"></script>
@@ -2915,21 +2915,7 @@ composer.addEventListener("drop", (e) => {
   composer.classList.remove("drop-hover");
   action(() => addFiles([...e.dataTransfer.files]));
 });
-function toolOptions() {
-  const picture = imageStatus.ready !== false;
-  return [
-    {id: "web_search", icon: "globe", label: "Web search", detail: "Looks things up with " + ({searxng: "SearXNG", tavily: "Tavily"}[cfg.web_search?.provider] || "DuckDuckGo")},
-    {id: "generate_image", icon: "picture", label: "Pictures", detail: picture ? "Draws on your own picture server" : "Needs a picture server. Press to set it up", setup: !picture},
-    {id: "web_extract", icon: "link", label: "Read web pages", detail: "Opens public web pages while it answers"},
-    {id: "memory", icon: "book", label: "Earlier messages", detail: "Looks back in this chat"},
-    {id: "todo", icon: "tasks", label: "Checklist", detail: "Keeps a list of steps in this chat"},
-    ...[window.arenaDocsTool?.()].filter(Boolean).map(tool => ({icon: "file", ...tool})),
-    ...(cfg.mcp_servers || []).map(server => ({
-      id: "mcp:" + server.id, icon: "tool", label: server.name || server.id,
-      detail: toolStatus.mcp?.[server.id]?.ok ? toolStatus.mcp[server.id].tools?.join(", ") || "Ready" : "Not reachable. See Add-ins",
-    })),
-  ].filter(tool => toolOn(tool.id));
-}
+const toolOptions = () => toolMenus.all().filter(tool => toolOn(tool.id));
 function setTool(id, on) {
   composerTargets().forEach(p => { p.tools = on ? [...new Set([...p.tools, id])] : p.tools.filter(x => x !== id); });
   const pop = $(".pop"), owner = pop && panes.find(p => p.paneId === pop.dataset.paneId);
@@ -2941,19 +2927,12 @@ function setTool(id, on) {
 function renderToolChips() {
   const targets = composerTargets();
   const on = toolOptions().filter(tool => tool.id !== "documents" && !tool.setup && targets.some(p => p.tools.includes(tool.id)));
-  $("#toolChips").replaceChildren(...on.map(tool => {
-    const node = chip(tool.label, () => setTool(tool.id, false), "Switch off " + tool.label, {icon: tool.icon, title: tool.detail});
-    node.dataset.toolChip = tool.id;
-    return node;
-  }));
+  toolMenus.chips($("#toolChips"), on, tool => setTool(tool.id, false));
   window.chatFolder?.draw();
 }
 function renderToolMenu() {
-  const menu = $("#toolMenu"), role = window.arenaAccount?.role || "owner", targets = composerTargets();
-  const item = (cls, icon, label, help, run) => ui.el("button", {class: cls, role: "menuitem", icon, onclick: run},
-    ui.el("span", {}, label, help && ui.el("small", {}, help)));
-  const focused = menu.contains(document.activeElement) ? document.activeElement.dataset.tool : null;
-  menu.replaceChildren(...[
+  const role = toolMenus.role(), targets = composerTargets(), {item} = toolMenus;
+  toolMenus.redraw($("#toolMenu"), [
     item("attach-file", "clip", "Files and photos", "For your next message only", () => $("#fileInput").click()),
     role === "owner" && item("attach-doc", "file", "Document", "Stays in this chat, and answers show where they found it", () => $("#docClipInput").click()),
     item("attach-knowledge", "library", "Saved knowledge", "Collections and memory from your Library", () => window.arenaPickKnowledge("chat:" + sessionId)),
@@ -2963,16 +2942,13 @@ function renderToolMenu() {
       ui.el("span", {}, "Project folder", ui.el("small", {}, folderOn() ? `${chatWorkdir}, ${folderMode()}` : "Let the model work in one folder on this computer"))),
     ...toolOptions().map(tool => {
       const all = targets.length > 0 && targets.every(p => p.tools.includes(tool.id)), some = targets.some(p => p.tools.includes(tool.id));
-      if (tool.setup) return role === "owner" && item("tool-setup", tool.icon, tool.label, tool.detail, () => pictures.setup());
-      return ui.el("button", {class: "tool-option", role: "menuitemcheckbox", icon: tool.icon, "data-tool": tool.id,
-        "aria-checked": all ? "true" : some ? "mixed" : "false", "aria-label": tool.label, onclick: () => { setTool(tool.id, !all); renderToolMenu(); }},
-        ui.el("span", {}, tool.label, ui.el("small", {}, tool.detail)));
+      return toolMenus.line(tool, all ? "true" : some ? "mixed" : "false", () => { setTool(tool.id, !all); renderToolMenu(); });
     }),
     role === "owner" && ui.el("hr"),
-    role === "owner" && item("configure", "addins", "More tools", "Web search, pictures and tool servers", () => arenaShell.go("addins")),
-  ].filter(Boolean));
-  if (focused) $(`[data-tool="${CSS.escape(focused)}"]`, menu)?.focus();
+    toolMenus.more(),
+  ]);
   renderToolChips();
+  roomTools.draw();
 }
 const toolMenu = ui.menu($("#toolMenuToggle"), $("#toolMenu"), {onOpen: () => { renderToolMenu(); refreshImageStatus(); }});
 const folderMode = (mode = chatWorkspaceMode) => mode === "edit" ? "can change files" : "read only";

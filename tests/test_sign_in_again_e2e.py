@@ -20,6 +20,7 @@ def owner(page, arena):
     page.reload()
     page.wait_for_function('window.arenaAccount?.authenticated')
     page.locator('.pane').first.wait_for()
+    page.wait_for_load_state('networkidle')  # a request of the loading page would ask for the sign-in before the test does
     return page
 
 

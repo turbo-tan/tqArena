@@ -172,6 +172,7 @@ summary::before{
 .menu [role=menuitem].danger{color:var(--bad)}
 .menu [role^=menuitem]:disabled{background:transparent}
 .menu-title{padding:6px 10px 2px;color:var(--muted);font-size:var(--size-small);font-weight:600}
+.menu-note{margin:0;padding:4px 10px;color:var(--muted);font-size:var(--size-small);overflow-wrap:anywhere}
 .menu .segments{display:flex;margin:4px 6px}.menu .segments button{flex:1}
 
 /* Dialogs and side panels: always the native dialog element */

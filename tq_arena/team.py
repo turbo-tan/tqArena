@@ -227,6 +227,7 @@ class TeamContext:
             '/api/rooms/promote': {'POST'},
             '/api/rooms/{rid}': {'GET','PATCH','DELETE'},
             '/api/rooms/{rid}/settings': {'PATCH'},
+            '/api/rooms/{rid}/tools': {'GET','PATCH'},
             '/api/rooms/{rid}/participants': {'POST'},
             '/api/rooms/{rid}/participants/{slug}': {'PATCH','DELETE'},
             '/api/rooms/{rid}/messages': {'POST'},

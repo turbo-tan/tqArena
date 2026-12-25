@@ -25,7 +25,7 @@ from .claude_provider import ClaudeAdapter
 from .codex_provider import CodexAdapter
 from .store import DuckDBStore, validate_params
 from . import agent_sessions, agent_tools, changes, chat_copy, chat_settings, image_gen
-from .tools import WEB_SEARCH_SCHEMA, MCPPool, site_icon, web_search
+from .tools import WEB_SEARCH_SCHEMA, MCPPool, own_ids, site_icon, web_search
 from .vault import CredentialVault, VaultUnavailable
 from .auth import install_auth
 from .local_owner import enable as enable_no_login, host_routes
@@ -390,7 +390,7 @@ async def three_asset(path: str):
 
 
 # Shared look and behaviour of all pages (docs/design.md, section 3). A fixed list like VENDOR_TYPES, no build step.
-UI_TYPES = {"task-bar.js": "application/javascript", "task-bar.css": "text/css", "presence.js": "application/javascript", "agent-status.js": "application/javascript", "switcher.js": "application/javascript", "switcher.css": "text/css", "thread-view.js": "application/javascript", "thread-view.css": "text/css", "theme.css": "text/css", "ui.css": "text/css", "chat.css": "text/css", "rooms.css": "text/css", "places.css": "text/css",
+UI_TYPES = {"task-bar.js": "application/javascript", "task-bar.css": "text/css", "presence.js": "application/javascript", "agent-status.js": "application/javascript", "switcher.js": "application/javascript", "switcher.css": "text/css", "thread-view.js": "application/javascript", "tool-menu.js": "application/javascript", "thread-view.css": "text/css", "theme.css": "text/css", "ui.css": "text/css", "chat.css": "text/css", "rooms.css": "text/css", "places.css": "text/css",
             "theme.js": "application/javascript", "ui.js": "application/javascript", "shell.js": "application/javascript",
             "settings.js": "application/javascript", "sign-in.js": "application/javascript", "scene.js": "application/javascript",
             "preview.js": "application/javascript", "pictures.js": "application/javascript", "searches.js": "application/javascript",
@@ -1315,7 +1315,7 @@ async def _stream_once(client, eng, body, t0, state, request_headers=None):
         yield _sse({"type": kind, "text": text, "t": (now - t0) * 1000})
     if not state.get("saw_done") and not state.get("finish"):
         raise RuntimeError("Upstream stream ended without a completion marker")
-    state["tool_calls"] = [calls[k] for k in sorted(calls)]
+    state["tool_calls"] = own_ids([calls[k] for k in sorted(calls)], state)
 
 
 async def _run_tool(name, args, cfg, allowed=None, setup_id=None, messages=(), workdir=None, workspace_mode="off"):

@@ -25,7 +25,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from .provider import digest
 from .local_owner import host_routes
-from . import memory_providers, task_commit
+from . import memory_providers, room_tools, task_commit
 from .node_bookings import booking_activity
 from .presence import Presence, install as install_presence
 from .room_agents import called, install as install_room_agents, members
@@ -1042,7 +1042,8 @@ def install(server, rooms):
 
     @router.put("/api/rooms/{rid}/task")
     async def put_task(rid: str, req: Request):
-        """The human creates or edits a Room's task card; `state` moves it under the same rules agents follow."""
+        """The human creates or edits a Room's task card; `state` moves it under the same rules agents follow, and `note` is a
+        comment that goes with it."""
         if server.get_store().room(rid) is None:
             raise HTTPException(404, "Room not found")
         try:
@@ -1051,11 +1052,13 @@ def install(server, rooms):
                 raise LoomError("Task must be an object")
             if isinstance(value.get("worker_budget"), dict) and value["worker_budget"].get("tier") in (2, 3):  # files and commands in a container
                 host[0].dependency(req)
-            state = value.pop("state", None)
+            state, note = value.pop("state", None), _text(value.pop("note", None), "note", 100000)
             async with loom.lock:
                 card = loom.card(rid)
                 if card is None:
                     card = new_card(rid, value, "human")
+                    if not loom.store().room(rid)["participants"]:  # the page makes a Room for the task: nobody chose tools there
+                        room_tools.forget(loom.store(), rid)
                     loom.save(card, "human", "created")
                 elif value:
                     owner = value.pop("owner", card.get("owner"))
@@ -1067,6 +1070,8 @@ def install(server, rooms):
                     card = loom.save(assign(card, card["owner"]), "human", "assigned to @" + card["owner"])
                 if state is not None and state != card["state"]:
                     card = loom.move(card, state, "human")
+                if note and note.strip():  # together with the move, so that an agent never starts on half of it
+                    loom.comment(rid, "human", note, "human")
             return card
         except LoomError as exc:
             raise HTTPException(exc.status, str(exc)) from exc

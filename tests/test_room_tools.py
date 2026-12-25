@@ -14,6 +14,8 @@ def room_with_profile(arena, tools, params=None):
     assert profile.status_code == 201, profile.text
     rid = arena.post('/api/rooms', {'settings': {'reply_limit': 0}}).json()['id']
     assert arena.post(f'/api/rooms/{rid}/participants', {'slug': 'reviewer', 'profile_id': profile.json()['id'], 'budget': {'cooldown': 0}}).status_code == 200
+    # Only the tools of the profile here; those of the Room are in test_room_tool_choice.py.
+    assert httpx.patch(f'{arena.url}/api/rooms/{rid}/tools', json={'tool': 'web_search', 'on': False}).json() == {'tools': []}
     return rid
 
 
@@ -82,3 +84,18 @@ def test_room_offers_draw_only_for_pictures_not_code(arena, engine, text, offere
     first = next(r['body'] for r in engine.requests if r['path'].endswith('/chat/completions'))
     names = [t['function']['name'] for t in first.get('tools') or []]
     assert ('generate_image' in names) is offered
+
+
+def test_every_search_of_an_answer_has_its_own_id(arena, engine):
+    """The page keeps the searches of an answer by id; the ones of a later step replaced the earlier ones."""
+    from test_backend import chat_events
+    rid = room_with_profile(arena, ['web_search'], {'max_tokens': 256, 'max_tool_rounds': 3})
+    arena.post(f'/api/rooms/{rid}/messages', {'content': '@reviewer TOOL_AGAIN SAME_IDS STRICT_WIRE'})
+    answer = wait_room(arena, rid)['messages'][-1]
+    assert answer['status'] == 'completed', answer
+    ids = [call['id'] for call in answer['metrics']['tool_calls']]
+    assert len(ids) == 3 and len(set(ids)) == 3 and ids[0] == 'call-fixture'
+    _, events = chat_events(arena, 'TOOL_AGAIN SAME_IDS STRICT_WIRE', tools=['web_search'], params={'max_tool_rounds': 3})
+    for kind in ('tool_call', 'tool_result'):
+        ids = [e['id'] for e in events if e['type'] == kind]
+        assert len(ids) == 3 and len(set(ids)) == 3

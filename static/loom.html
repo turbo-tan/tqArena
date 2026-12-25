@@ -337,8 +337,7 @@ $("ntForm").onsubmit = async (event) => {
 async function move(state, note) {
   const task = openTask;
   try {
-    if (note) await api("POST", `/api/rooms/${task}/comment`, {content: note});
-    await api("PUT", `/api/rooms/${task}/task`, {state});
+    await api("PUT", `/api/rooms/${task}/task`, {state, note});  // one request: an agent starts on the first thing it hears
     render();
   } catch (e) { fail(e); }
 }

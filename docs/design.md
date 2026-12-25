@@ -96,6 +96,7 @@ rows wrap or move into a menu.
 | `static/ui/ui.js` | menu, dialog, confirm, toast, tabs, states, error text | every page |
 | `static/ui/shell.js` | sidebar, places, addresses, Back button | index.html |
 | `static/ui/scene.js` | local three.js, preview messages, offline download | index.html |
+| `static/ui/tool-menu.js` | the tools under +, in a chat and in a Room | index.html, rooms.js |
 | `static/ui/searches.js` | web searches in an answer: one line with site icons, the results behind it | index.html, rooms.js |
 | `static/ui/preview.js`, `pictures.js` | preview panel and its versions; picture requests, the card without a server, Set up pictures | index.html |
 | `static/ui/rooms.js`, `people.js`, `profiles.js` | Rooms; New room, team and person dialogs; profile cards, the profile form, the shared model field | index.html |
@@ -481,7 +482,9 @@ the sections above.
 | Tool servers | Their own on/off switch is the global switch. A server that is removed is forgotten by all chats of every account, because another program could get the same id later |
 | Off in Add-ins | Gone from + and the chips, and the server refuses it. Rooms and tasks go on without the tool. A chat remembers its choice for when the tool is back |
 | Continue in a new chat, export, import | The copy starts with nothing on and the file names no folder and no tools. A copy can go to other people, or go on for another purpose. The page says so when something was on |
-| Make a Room from a chat | Messages only, as before. A Room has no project folder, and the tools there come from each person's profile |
+| Make a Room from a chat | Messages only, as before. A Room has no project folder. Its tools are its own, see below |
+| Tools of a Room | One choice for all its models, under + like in a chat and kept with the Room (`room_tools.py`, `tool-menu.js`). It comes on top of the profile of each person. A new Room starts with Web search on, because its models should look things up without a search for the switch; the chip above the message box shows it. Older Rooms and threads of tasks start with nothing on, because nobody chose it there. No Checklist and no Earlier messages: the models read the whole discussion anyway |
+| A tool that is off in Add-ins, in a Room | The line stays in the menu, grey, with "Switched off in Add-ins". Models without tools and connected agents are named there too |
 | Compare | A new window starts with the tools of the chat and can be changed by itself. The folder is for all windows, because they are one chat. Smart Compare has no tools and no folder |
 | Other accounts | Each account has its own choices, only for the tools it was given, and never a folder |
 | A message on its way | Keeps the tools and folder it was sent with. Another chat can not be opened while an answer comes. If one is opened while the message is still being prepared, the message is not sent and stays in the box, also when the user comes back to the first chat in the meantime |

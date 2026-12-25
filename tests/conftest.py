@@ -118,6 +118,10 @@ class EngineHandler(BaseHTTPRequestHandler):
             return self.json_response({'data': []})
         if self.path.endswith('/models') and self.server.offline:  # a model server that is still starting
             return self.json_response({'error': 'loading'}, 503)
+        if self.path.startswith('/slow-list/'):
+            time.sleep(.5)
+        if self.path.startswith('/text-only/') and self.path.endswith('/models'):  # says itself that it takes no tools
+            return self.json_response({'data': [{'id': 'fixture-model', 'capabilities': {'tools': False}}]})
         if self.path.endswith('/models'):
             with self.server.lock:
                 self.server.model_requests.append({'authorization': self.headers.get('Authorization'), 'anthropic_version': self.headers.get('anthropic-version')})
@@ -145,6 +149,8 @@ class EngineHandler(BaseHTTPRequestHandler):
         user = next((m.get('content', '') for m in reversed(messages) if m.get('role') == 'user'), '')
         if isinstance(user, list):
             user = ' '.join(x.get('text', '') for x in user if x.get('type') == 'text')
+        if self.path.startswith('/no-tools/') and body.get('tools'):  # finds out only when a question brings some
+            return self.json_response({'error': {'message': 'fixture-model does not support tools'}}, 400)
         if 'HTTP_ERROR' in user or self.path.startswith('/bad-lead/'):
             return self.json_response({'error': 'fixture engine rejected request'}, 503)
         if 'STRICT_FLAGS' in user and any(k in body for k in ('chat_template_kwargs', 'reasoning_effort', 'thinking_budget')):
@@ -180,7 +186,7 @@ class EngineHandler(BaseHTTPRequestHandler):
                 return self.done()
             again = 'TOOL_AGAIN' in user and body.get('tools')  # a model that searches for as long as it may
             if again or 'TOOL' in user and not ('CLIENT_READ_TOOL' in user and not body.get('tools')) and ('No tools are available' not in str(messages[0].get('content',''))) and not any(m.get('role') == 'tool' for m in messages[max((i for i, m in enumerate(messages) if m.get('role') == 'user'), default=0):]):
-                name = next((x['function']['name'] for x in body.get('tools', []) if x['function']['name'] == 'web_search'), (body.get('tools') or [{'function':{'name':'web_search'}}])[0]['function']['name'])
+                name = next((x['function']['name'] for x in body.get('tools', []) if x['function']['name'] == ('generate_image' if 'Draw a picture' in user else 'web_search')), (body.get('tools') or [{'function':{'name':'web_search'}}])[0]['function']['name'])
                 arguments = {'query': 'slow first' if 'MULTI_TOOL' in user else 'Arena test', 'max_results': 1}
                 if name == 'todo':
                     arguments = {}
@@ -203,7 +209,7 @@ class EngineHandler(BaseHTTPRequestHandler):
                 calls = [{'index': 0, 'id': 'call-fixture', 'function': {'name': name, 'arguments': json.dumps(arguments)}}]
                 if 'MULTI_TOOL' in user:
                     calls.append({'index': 1, 'id': 'call-second', 'function': {'name': name, 'arguments': '{"query":"slow second","max_results":1}'}})
-                if again:
+                if again and 'SAME_IDS' not in user:  # tqserve starts at call_0 again in every step of an answer
                     calls[0]['id'] += f"-{sum(m.get('role') == 'tool' for m in messages)}"
                 self.emit({'choices': [{'delta': {'tool_calls': calls}, 'finish_reason': 'tool_calls'}]})
                 self.emit({'usage': {'prompt_tokens': 10, 'completion_tokens': 2}, 'choices': []})
