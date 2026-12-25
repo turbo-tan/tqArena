@@ -1,11 +1,11 @@
-/* The one list of everything you can talk in: Rooms, tasks and direct messages (tq_arena/conversations.py). The sidebar draws it
+/* The one list of everything you can talk in: Rooms, tasks and chats with agents (tq_arena/conversations.py). The sidebar draws it
    with list(); a press on the title opens the same list as a sheet. What was read is remembered in this browser. */
 "use strict";
 window.arenaSwitcher = (() => {
   const {el} = ui, SEEN = "tqa.room.seen", FEW = 8;
   const STATE = {queued: "Waiting", claimed: "Taken", planned: "Planned", building: "In work", gating: "Being checked",
     review: "Ready for you", blocked: "Blocked", done: "Done", cancelled: "Cancelled"};
-  const GROUPS = [["Pinned", item => item.pinned], ["Rooms", item => item.kind === "room"], ["Tasks", item => item.kind === "task"], ["Direct messages", item => item.kind === "dm"]];
+  const GROUPS = [["Pinned", item => item.pinned], ["Rooms", item => item.kind === "room"], ["Tasks", item => item.kind === "task"], ["Chat with agents", item => item.kind === "dm"]];
   let items = [];
   const whole = new Set();  // groups that show all their rows
 

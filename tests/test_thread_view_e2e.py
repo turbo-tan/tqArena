@@ -198,3 +198,23 @@ def test_the_steps_of_a_room_are_one_line(page, arena):
       return [before, shown()];
     }''')
     assert result == [['q', '2 steps: run tests', 'answer'], ['q', '2 steps: run tests', 'read file', 'run tests', 'answer']]
+
+
+@pytest.mark.parametrize('comes', ['drawing', 'picture'])
+def test_what_arrives_right_after_a_move_up_does_not_pull_the_thread_down(page, arena, talk, comes):
+    """The browser tells of a move only with the next frame. Here the drawing of the room or a picture comes before that."""
+    page.set_viewport_size(PHONE)
+    for n in range(20, 40):
+        say(arena, talk[0], talk[1], f'Answer {n}\n\n' + 'A line that is long enough to wrap. ' * 6)
+    page.evaluate("localStorage.setItem('tqa.thread.view', 'quiet'); localStorage.removeItem('tqa.room.seen')")
+    page.goto(f'{arena.url}/?room={talk[1]}')
+    thread = page.locator('#roomThread')
+    expect(thread).to_contain_text('Answer 39')
+    page.wait_for_function("(() => { const t = document.getElementById('roomThread'); return t.scrollTop > 500 && t.scrollHeight - t.clientHeight - t.scrollTop < 2; })()")
+    up = "document.getElementById('roomThread').scrollTop = 200"
+    if comes == 'picture':
+        page.evaluate(up + "; document.getElementById('roomThread').dispatchEvent(new Event('load'))")
+    else:
+        page.evaluate("async room => { const next = await api('/api/rooms/' + room); " + up + "; showArenaRoom(next); }", talk[1])
+    expect(page.locator('#roomJump')).to_be_visible()
+    assert thread.evaluate('t => t.scrollTop') < 300

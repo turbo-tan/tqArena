@@ -83,8 +83,9 @@ def test_room_limits_and_identity(arena):
     assert msgs[-1]['author'] == 'scoped' and msgs[-1]['kind'] == 'agent'
 
 
-def test_task_template_rules(arena):
-    rid = task_room(arena, gate={'check': 'ctest', 'target': 'all pass'})
+def test_task_template_rules(arena, monkeypatch):
+    commit = project_commit(arena, monkeypatch, 'Kernels')
+    rid = task_room(arena, project='kernels', gate={'check': 'ctest', 'target': 'all pass'})
     w, other = agent(arena, 'w')['key'], agent(arena, 'other')['key']
     assert verb(arena, w, 'update_task', task_id=rid, status='planned').status_code == 409  # not claimed
     assert ok(verb(arena, w, 'claim_task', task_id=rid, lease_seconds=600))['state'] == 'claimed'
@@ -95,7 +96,7 @@ def test_task_template_rules(arena):
     assert ok(verb(arena, w, 'update_task', task_id=rid, status='building'))['state'] == 'building'
     assert verb(arena, w, 'update_task', task_id=rid, status='gating').status_code == 409  # no commit
     assert verb(arena, w, 'update_task', task_id=rid, status='done').status_code == 409  # skipping steps
-    assert ok(verb(arena, w, 'update_task', task_id=rid, commit='abc123', status='gating'))['state'] == 'gating'
+    assert ok(verb(arena, w, 'update_task', task_id=rid, commit=commit[:12], status='gating'))['state'] == 'gating'
     assert verb(arena, w, 'send_task_for_review', task_id=rid).status_code == 409  # no gate report
     assert verb(arena, w, 'complete_task', task_id=rid, result='x').status_code == 409
     assert ok(verb(arena, w, 'report_gate', task_id=rid, passed=True, summary='212/212', numbers={'pass': 212}))['gate_report']['passed']
@@ -311,10 +312,24 @@ def test_loom_page_is_served(arena):
     assert '"/loom"' in shell and '"embedded"' in shell
 
 
-def finish(arena, key, rid, result):
+def project_commit(arena, monkeypatch, *names):
+    """A repository on this computer for each project; the commit is the same in all of them."""
+    for name in names:
+        repo = arena.data.parent / 'work' / name
+        repo.mkdir(parents=True)
+        who = {'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@t', 'GIT_AUTHOR_DATE': '2026-01-01T00:00:00Z'}
+        who |= {key.replace('AUTHOR', 'COMMITTER'): value for key, value in who.items()}
+        for command in (['init', '-q'], ['commit', '-q', '--allow-empty', '-m', 'work'], ['rev-parse', 'HEAD']):
+            done = subprocess.run(['git', *command], cwd=repo, env={**os.environ, **who}, check=True, capture_output=True, text=True)
+    monkeypatch.setenv('TQ_ARENA_WORKSPACES', str(arena.data.parent / 'work'))
+    arena.restart()
+    return done.stdout.strip()
+
+
+def finish(arena, key, rid, result, commit):
     ok(verb(arena, key, 'update_task', task_id=rid, plan='p', status='planned'))
     ok(verb(arena, key, 'update_task', task_id=rid, status='building'))
-    ok(verb(arena, key, 'update_task', task_id=rid, commit='c0ffee', status='gating'))
+    ok(verb(arena, key, 'update_task', task_id=rid, commit=commit, status='gating'))
     ok(verb(arena, key, 'report_gate', task_id=rid, passed=True, summary='ctest 213/213'))
     ok(verb(arena, key, 'send_task_for_review', task_id=rid))
     return ok(verb(arena, key, 'complete_task', task_id=rid, result=result))
@@ -333,12 +348,13 @@ def test_projects(arena):
     assert arena.put(f"/api/rooms/{a['id']}/task", {'project': 'x' * 61}).status_code == 422
 
 
-def test_builtin_memory_keeps_finished_tasks_and_notes(arena):
+def test_builtin_memory_keeps_finished_tasks_and_notes(arena, monkeypatch):
+    commit = project_commit(arena, monkeypatch, 'Strata race')
     assert arena.put('/api/loom/memory', {'provider': 'hindsight'}).status_code == 422  # needs a URL
     assert arena.put('/api/loom/memory', {'provider': 'builtin'}).json()['active'] == 'builtin'
     w = agent(arena, 'w')['key']
     rid = task_room(arena, owner='w', title='Fuse decode glue kernels', project='Strata race')
-    finish(arena, w, rid, 'launches 1959 -> 1285, decode +3..+6.5 %')
+    finish(arena, w, rid, 'launches 1959 -> 1285, decode +3..+6.5 %', commit)
     deadline = time.monotonic() + 5
     hits = []
     while not hits and time.monotonic() < deadline:
@@ -382,6 +398,9 @@ def test_hindsight_provider_wire_format(arena, tmp_path):
         assert 'sekret' not in r.text
         w = agent(arena, 'w')['key']
         ok(verb(arena, w, 'remember', content='note one'))
+        deadline = time.monotonic() + 5
+        while arena.get('/api/loom/memory').json()['waiting'] and time.monotonic() < deadline:
+            time.sleep(.05)
         res = ok(verb(arena, w, 'recall', query='what?', scope='mine'))
         assert res['provider'] == 'hindsight' and res['results'][0]['text'] == 'remembered fact'
         calls = [(m, p) for m, p, a, b in seen if p != '/health']
@@ -389,7 +408,8 @@ def test_hindsight_provider_wire_format(arena, tmp_path):
         assert ('POST', '/v1/default/banks/agent-w/memories/recall') in calls
         assert all(a == 'Bearer sekret' for m, p, a, b in seen if p != '/health')
         retain = next(b for m, p, a, b in seen if p.endswith('/memories'))
-        assert retain == {'items': [{'content': 'note one', 'context': ''}]}
+        [item] = retain['items']
+        assert item.pop('document_id') and item.pop('timestamp') and item == {'content': 'note one', 'context': ''}
     finally:
         srv.shutdown()
 
@@ -421,7 +441,8 @@ def test_connect_local_runs_fixed_argv(tmp_path, monkeypatch):
     assert 'claude-box.key' in (tmp_path / 'home/.claude/settings.json').read_text()
 
 
-def test_local_model_agent_answers_through_loom_tools(arena):
+def test_local_model_agent_answers_through_loom_tools(arena, monkeypatch):
+    commit = project_commit(arena, monkeypatch, 'reef', 'harbor')
     """A model profile as an agent: Arena runs its tool loop on an inbox event; the fake engine calls send_message."""
     import json as _json, threading
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -451,7 +472,7 @@ def test_local_model_agent_answers_through_loom_tools(arena):
                     if results:
                         assert len(results) == 2
                         actions = [
-                            ('update_task', task | {'commit': 'fixture', 'status': 'gating'}),
+                            ('update_task', task | {'commit': commit, 'status': 'gating'}),
                             ('report_gate', task | {'passed': True, 'summary': 'Scripted gate passed'}),
                             ('send_task_for_review', task),
                             ('complete_task', task | {'result': 'Fixture evidence for ' + event['title']}),
@@ -527,12 +548,13 @@ def test_local_model_agent_answers_through_loom_tools(arena):
         srv.shutdown()
 
 
-def test_owner_memory_search(arena):
+def test_owner_memory_search(arena, monkeypatch):
+    commit = project_commit(arena, monkeypatch, 'Bank')
     assert arena.get('/api/loom/memory/search').status_code == 422
     arena.put('/api/loom/memory', {'provider': 'builtin'})
     w = agent(arena, 'w')['key']
-    rid = task_room(arena, owner='w', title='Lazy bank refill')
-    finish(arena, w, rid, '32K client 78.3 -> 85.0 tok/s')
+    rid = task_room(arena, owner='w', title='Lazy bank refill', project='Bank')
+    finish(arena, w, rid, '32K client 78.3 -> 85.0 tok/s', commit)
     deadline, hits = time.monotonic() + 5, []
     while not hits and time.monotonic() < deadline:
         hits = httpx.get(arena.url + '/api/loom/memory/search', params={'q': 'bank refill 32K'}).json()['results']
@@ -581,9 +603,10 @@ def ops_on(monkeypatch, tmp_path):
     monkeypatch.setenv('TQ_ARENA_OPS_SEED', str(seed))
 
 
-def test_task_machine_claims_go_through_the_ops_board(ops_on, arena):
+def test_task_machine_claims_go_through_the_ops_board(ops_on, arena, monkeypatch):
+    commit = project_commit(arena, monkeypatch, 'Board')
     a = agent(arena, 'worker9')
-    rid = task_room(arena, owner='worker9', needs={'resource': 'gpu', 'machine': '.20', 'hours': 1})
+    rid = task_room(arena, owner='worker9', project='Board', needs={'resource': 'gpu', 'machine': '.20', 'hours': 1})
     c = ok(verb(arena, a['key'], 'claim_machine', task_id=rid))['claim']
     slots = arena.get('/api/slots').json()
     assert [(s['id'], s['machine'], s['holder']) for s in slots] == [(c['id'], '.20', 'worker9')]
@@ -596,7 +619,7 @@ def test_task_machine_claims_go_through_the_ops_board(ops_on, arena):
     assert [x['released'] is not None for x in card['claims']] == [False, True]
     assert arena.get('/api/slots').json() == []
     ok(verb(arena, a['key'], 'update_task', task_id=rid, plan='p', status='planned'))
-    ok(verb(arena, a['key'], 'update_task', task_id=rid, status='building', commit='abc'))
+    ok(verb(arena, a['key'], 'update_task', task_id=rid, status='building', commit=commit))
     ok(verb(arena, a['key'], 'report_gate', task_id=rid, passed=True, summary='gate ok'))
     ok(verb(arena, a['key'], 'send_task_for_review', task_id=rid))
     done = ok(verb(arena, a['key'], 'complete_task', task_id=rid, result='shipped'))

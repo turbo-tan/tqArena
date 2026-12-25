@@ -215,9 +215,19 @@ def test_missing_library_and_missing_file_are_named(page, offline):
     expect(problem).to_contain_text('FBXLoader.js')
 
 
+@pytest.mark.critical
 def test_no_webgl_is_said_in_words(page, offline):
-    show(page, '3D scene', 'HTMLCanvasElement.prototype.getContext = (get => function (type, ...rest) { return /webgl/.test(type) ? get.call(document.createElement("canvas"), "nothing") : get.call(this, type, ...rest); })(HTMLCanvasElement.prototype.getContext);\n' + OLD)
-    expect(page.locator('#previewError')).to_be_visible()
+    # Before every script of the page and of the preview, like a browser that has no WebGL.
+    page.add_init_script("""const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return /webgl/.test(type) ? null : get.call(this, type, ...rest); };""")
+    page.reload()
+    page.locator('.pane').first.wait_for()
+    show(page, '3D scene', OLD)
+    problem = page.locator('#previewError')
+    expect(problem).to_contain_text('This browser cannot draw 3D here.')
+    expect(problem).to_contain_text('Download the scene and open it in another browser.')
+    expect(problem.get_by_role('button', name='Download')).to_be_visible()
+    expect(page.locator('#previewStatus')).to_have_text('Cannot draw here')
 
 
 @pytest.mark.critical

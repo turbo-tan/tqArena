@@ -66,9 +66,13 @@ def test_a_slow_disk_shows_that_it_is_working(page, project):
     broken = []
     page.on('pageerror', lambda error: broken.append(str(error)))
     choose_folder(page, project, 'readonly')
-    page.route('**/api/agent-sessions?*', lambda route: (page.wait_for_timeout(900), route.continue_()))
+    held, free = [], []  # the answers wait until the page was seen waiting
+    page.route('**/api/agent-sessions?*', lambda route: route.continue_() if free else held.append(route))
     folder_menu(page, 'Session history')
     expect(page.locator('#oldSessions .skeleton')).to_be_visible()
+    free.append(True)
+    for route in held:
+        route.continue_()
     expect(page.locator('#oldSessions .session-row')).to_have_count(30)
     expect(page.locator('#oldSessions .skeleton')).to_have_count(0)
     assert broken == []

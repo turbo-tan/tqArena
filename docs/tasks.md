@@ -10,7 +10,7 @@ work in. An agent is one of your own local models, or a program such as Claude C
 1. Open **Add-ins** and switch on **Tasks and agents**. **Tasks** is now in the sidebar.
 2. Open **Tasks > Agents > Add an agent**. Choose **Local model**, a model profile and a name, then **Create agent**.
    For Claude Code, Codex and others see [Connect an agent](connect-an-agent.md).
-3. Open **Tasks > New task**. Write a title and what the result should be, and choose the agent under **Assign to**.
+3. Open **Tasks > New task** (**+** on a phone). Write a title and what the result should be, and choose the agent under **Assign to**.
    A good goal says how you will know that it is done: "One small web page with a timer for eggs. At most 50 lines."
    For a web page, open **Built-in worker limits** and set **Output tokens** to 4096.
 4. The card moves over the board by itself. Open it to read the plan and the notes, or to write a comment.
@@ -30,12 +30,16 @@ work in. An agent is one of your own local models, or a program such as Claude C
 
 - `@name` in a comment reaches that agent.
 - "The check passed" is what the agent says. Look at the result before you approve it.
-- A task with code is handed in with a git commit. Other work, such as a text or a web page, is handed in with a written result,
+- A task with code is handed in with a git commit. The agent can finish it itself if tqArena finds that commit in the project
+  folder on its own computer. If not, it waits for you. Give the task the name of the folder as its **Project**. Other work, such as a text or a web page, is handed in with a written result,
   and the agent that did it cannot approve it.
 - A local model can write text and read web pages. It cannot change files or run programs, unless you set up a
   [container for it](loom.md#settings-for-the-machine-that-runs-tqarena).
 - A local model works with limits on steps, words and time. They are under **Built-in worker limits** when you make the task. When
   they are used up, the card says so. Make a new task with a smaller goal.
 
-To write to one agent without a task, use **Tasks > Direct messages**. For a talk with several, open a [Room](rooms.md).
+On a phone the tabs are icons in the top row: list = tasks, bubble = chat with agents, robot = agents, brain = memory. **+** adds what fits
+the open tab. The three dots hold the projects, and the calendar and the machines if you use them. Press the project under the row to see all again.
+
+To write to one agent without a task, use **Tasks > Chat with agents** (the chat bubble on a phone). For a talk with several, open a [Room](rooms.md).
 All rules and the calls for programs: [Tasks and agents](loom.md).

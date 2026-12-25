@@ -208,6 +208,15 @@ window.ui = (() => {
     hide();
   }
 
+  // A result that moves buttons waits while one is pressed: released beside its button, a press is lost.
+  let released = Promise.resolve();
+  addEventListener("pointerdown", () => {
+    released = new Promise(done => ["pointerup", "pointercancel"].forEach(type => addEventListener(type, () => setTimeout(done), {once: true})));
+  }, true);
+  async function whenReleased(work) {
+    try { return await work; } finally { await released; }
+  }
+
   // Shows work on the button that started it and stops a second press.
   async function busy(button, label, work) {
     if (button.getAttribute("aria-busy") === "true") return;
@@ -330,5 +339,5 @@ window.ui = (() => {
     try { setting ??= JSON.parse(localStorage.getItem("tqa.ui.v2") || "{}").enterToSend; } catch { /* no saved settings */ }
     return setting ?? true;
   }
-  return {fill, el, field, fit, sends, markdown, safeHtml, iconButton, menu, dialog, confirm, tell, ask, notice, busy, loading, empty};
+  return {fill, el, field, fit, sends, markdown, safeHtml, iconButton, menu, dialog, confirm, tell, ask, notice, busy, whenReleased, loading, empty};
 })();

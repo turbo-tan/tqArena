@@ -2,7 +2,8 @@
 
 `hindsight` (default when configured): a Hindsight server (vectorize-io/hindsight, MIT) over its REST API; banks
 `loom-tasks` (closed tasks, shared) and `agent-<name>` (an agent's own notes). `builtin`: a small keyword store in
-Arena's own database, used when no Hindsight server is set or it is unreachable. `none`: nothing is kept.
+Arena's own database. It holds every text; shared_memory.py sends them on and searches here while the server is off.
+`none`: nothing is kept.
 
 The provider key is never stored in Arena's database: settings hold the path of a key file (chmod 600).
 """
@@ -58,16 +59,18 @@ class Hindsight:
             r.raise_for_status()
             self.banks.add(bank)
 
-    async def retain(self, bank, content, context=""):
-        async with httpx.AsyncClient(timeout=600) as client:
+    async def retain(self, bank, content, context="", document=None, when=None):
+        """document: a text with the same number replaces the one before."""
+        more = ({"document_id": document} if document else {}) | ({"timestamp": when} if when else {})
+        async with httpx.AsyncClient(timeout=httpx.Timeout(600, connect=3)) as client:
             await self._bank(client, bank)
             r = await client.post(f"{self.url}/v1/default/banks/{bank}/memories", headers=self.headers,
-                                  json={"items": [{"content": content, "context": context}]})
+                                  json={"items": [{"content": content, "context": context} | more]})
             r.raise_for_status()
             return {"ok": True}
 
     async def recall(self, bank, query, limit=5):
-        async with httpx.AsyncClient(timeout=120) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(120, connect=3)) as client:
             await self._bank(client, bank)
             r = await client.post(f"{self.url}/v1/default/banks/{bank}/memories/recall", headers=self.headers, json={"query": query})
             r.raise_for_status()

@@ -19,13 +19,16 @@
   const view=arenaThread.attach(el('roomThread'),{moved:()=>{followRoom=gapBelow()<48;latest();}});
   el('roomSetupToggle').before(arenaThread.button());
   function jump(hidden){el('roomJump').hidden=hidden;if(!hidden)arenaThread.count(el('roomJump'),view.below());}
-  function latest(){const thread=el('roomThread');if(followRoom)thread.scrollTop=thread.scrollHeight;jump(followRoom||thread.scrollHeight<=thread.clientHeight+48);}
+  function latest(){const thread=el('roomThread');if(followRoom){thread.scrollTop=thread.scrollHeight;lastTop=thread.scrollTop;}jump(followRoom||thread.scrollHeight<=thread.clientHeight+48);}
   // Only new text moves the thread to its end. A finger moves it a few pixels at a time: any move up stops the following.
-  let lastTop=0;el('roomThread').addEventListener('scroll',()=>{const t=el('roomThread'),gap=t.scrollHeight-t.clientHeight-t.scrollTop;followRoom=gap<2||t.scrollTop>=lastTop&&(followRoom||gap<48);lastTop=t.scrollTop;jump(followRoom||gap<=48);});
+  let lastTop=0;
+  // The browser reports a move a moment later. New text or a loaded picture can come first: then the place says that the person moved up.
+  function noticeMove(){if(followRoom&&el('roomThread').scrollTop<lastTop&&gapBelow()>=2)followRoom=false;}
+  el('roomThread').addEventListener('scroll',()=>{const t=el('roomThread'),gap=t.scrollHeight-t.clientHeight-t.scrollTop;followRoom=gap<2||t.scrollTop>=lastTop&&(followRoom||gap<48);lastTop=t.scrollTop;jump(followRoom||gap<=48);});
   el('roomJump').onclick=()=>{followRoom=true;latest();};
   // Opening the settings or a growing message bar makes the thread smaller; the newest message stays in view.
-  new ResizeObserver(()=>{if(el('roomThread').clientHeight)latest();}).observe(el('roomThread'));
-  el('roomThread').addEventListener('load',()=>latest(),true);
+  new ResizeObserver(()=>{if(el('roomThread').clientHeight){noticeMove();latest();}}).observe(el('roomThread'));
+  el('roomThread').addEventListener('load',()=>{noticeMove();latest();},true);
   // The name as it was typed: the profile that was made for the person keeps it. Otherwise the @name with a capital letter.
   function shownName(slug){
     const made=modelProfiles.find(x=>x.id===current?.participants.find(p=>p.slug===slug)?.profile_id)?.name;
@@ -270,6 +273,7 @@
     bar.replaceChildren(text,acts);
   }
   function render(r) {
+    noticeMove();
     const thread=el('roomThread'), oldTop=thread.scrollTop, switched=renderedRoomId!==r.id;
     if(switched){renderedRoomId=r.id;followRoom=true;settingsDirty=false;crewDirty=false;el('roomSettingsHint').textContent='';el('roomPrompt').value=localStorage.getItem(draftKey(r.id))||'';ui.fit(el('roomPrompt'));roomDraftAttachments=readRoomAttachments(r.id);renderRoomAttachments();}
     current=r;
@@ -331,30 +335,42 @@ syncRoomMenu();
     };
     socket.onclose=()=>{if(enabled&&token===generation)setTimeout(()=>{if(enabled&&token===generation)connect().catch(x=>status(x.message));},1000);};
   }
-  // The first missing step for an empty room: a reachable engine, then a model profile, then a participant.
+  let joinable = false;  // there is a connected agent that could join
+  // The first missing step for an empty room: somebody who can answer.
   function roomSetupStep(r) {
     if (r.participants.length || r.agents?.length || r.messages.length) return null;
-    if (!cfg.engines.some(e => engineStatus[e.id]?.ok !== false)) return ['No model is connected yet. The people of a Room run on your models.', 'Connect a model', () => {
+    const add = ['Add person', () => people.person()], connect = ['Connect a model', () => {
       arenaShell.go('settings', {section: 'connections'});
       openConnect();
     }];
-    return ['No one is in this room yet.', 'Add person', () => people.person()];
+    if (cfg.engines.some(e => engineStatus[e.id]?.ok !== false)) return ['No one is in this room yet.', add];
+    // Connected agents need no model.
+    if (joinable) return ['No one is in this room yet. Your connected agents can join without a model.', add, connect];
+    return ['No model is connected yet. The people of a Room run on your models.', connect];
   }
   document.addEventListener('tqa-engine-status', () => {
     if (current) renderRoomStart(current);
   });
+  const secondStart = ui.el('button', {hidden: true});
+  el('roomStartAction').after(secondStart);
+  // Only a change is written: Safari drops the click when the text of a button is replaced between the press and the release.
+  function words(node, text) { if (node.textContent !== text) node.textContent = text; }
   function renderRoomStart(r) {
     const step = roomSetupStep(r);
     el('roomStart').hidden = !step;
     el('roomThread').classList.toggle('needs-setup', !!step);
     if (!step) return;
-    el('roomStartText').textContent = step[0];
-    el('roomStartAction').textContent = step[1];
-    el('roomStartAction').onclick = step[2];
+    const [text, first, second] = step;
+    words(el('roomStartText'), text);
+    for (const [button, way] of [[el('roomStartAction'), first], [secondStart, second]]) {
+      button.hidden = !way;
+      if (way) { words(button, way[0]); button.onclick = way[1]; }
+    }
   }
   async function lists() {
     const [{conversations}] = await Promise.all([request('/api/conversations'), profiles.refresh()]);
     const rooms = conversations.filter(item => item.kind !== 'dm');
+    joinable = window.arenaAccount?.role !== 'viewer' && conversations.some(item => item.kind === 'dm');
     el('roomList').replaceChildren(...rooms.map(room => new Option(arenaShell.roomTitle(room), room.id)));
     if (!conversations.some(room => room.id && room.id === roomId)) roomId = rooms.find(room => room.kind === 'room')?.id || '';
     el('roomList').value = roomId;

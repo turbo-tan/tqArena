@@ -25,10 +25,11 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from .provider import digest
 from .local_owner import host_routes
-from . import memory_providers
+from . import memory_providers, task_commit
 from .node_bookings import booking_activity
 from .presence import Presence, install as install_presence
 from .room_agents import called, install as install_room_agents, members
+from .shared_memory import SharedMemory
 from .team import CURRENT
 from .workspace import project_slug
 from . import worker_slots
@@ -166,6 +167,7 @@ class Loom:
         self.lock = asyncio.Lock()
         from .loom_runner import ModelAgents
         self.models = ModelAgents(server, self)
+        self.shared = SharedMemory(server)
 
     # keys -----------------------------------------------------------------------------------------------------------
     def store(self):
@@ -271,9 +273,14 @@ class Loom:
             return "Finish or cancel the machine booking and wait for the node to stop before approving"
 
     def approval_error(self, card, actor):
-        """Nobody approves their own written result: there is no commit that somebody else could check later."""
-        if card["state"] == "review" and actor == card.get("owner") and not (card.get("commit") or "").strip():
+        """Nobody approves their own work, unless it is a commit that this computer has seen."""
+        if card["state"] != "review" or actor != card.get("owner"):
+            return None
+        if not (card.get("commit") or "").strip():
             return "Somebody else approves a task without a commit. It is ready for review, so you are finished"
+        link = self.store().control_get("loom_task_changes", card["id"]) or {}
+        if why := task_commit.problem(card, self.store().control_get("attached_sessions", link.get("session_id", ""))):
+            return why + ". Otherwise somebody else approves the task. It is ready for review, so you are finished"
 
     def move(self, card, new, actor):
         if new == "done" and (why := self.approval_error(card, actor)):
@@ -295,33 +302,9 @@ class Loom:
         return msg
 
     # memory ---------------------------------------------------------------------------------------------------------
-    def memory_settings(self):
-        return memory_providers.DEFAULT | (self.store().control_get("settings", "memory") or {})
-
-    def memory(self):
-        try:
-            return memory_providers.provider(self.store(), self.memory_settings(), self.s.vault)
-        except OSError:
-            return memory_providers.Builtin(self.store())
-
     def remember_task(self, card):
-        """A finished task is written to the shared task memory in the background; a failure is noted, never raised."""
-        gate = card.get("gate_report") or {}
-        text = (f"Task '{card.get('title', '')}'" + (f" in project {card['project']}" if card.get("project") else "") +
-                f" finished ({card['state']}). Goal: {card.get('goal', '')}. Gate: {gate.get('summary', 'none')}. "
-                f"Result: {card.get('result') or ''}. Owner: {card.get('owner') or 'human'}. Commit: {card.get('commit') or 'none'}.")
-
-        async def go():
-            try:
-                await self.memory().retain("loom-tasks", text, "loom task " + card["id"])
-                note = "saved"
-            except Exception as exc:  # the provider is outside Arena; keep the task closed either way
-                note = "failed: " + str(exc)[:200]
-            self.store().control_put("loom_memory_log", card["id"], {"t": time.time(), "note": note})
-        try:
-            asyncio.get_running_loop().create_task(go())
-        except RuntimeError:
-            pass
+        """A finished task is remembered for the next agent. It never holds up the task (shared_memory.py)."""
+        self.shared.keep_task(card)
 
     # direct chats ---------------------------------------------------------------------------------------------------
     def dm_room(self, name, create=False):
@@ -701,7 +684,7 @@ async def v_remember(loom, agent, a):
         except ValueError as exc:
             raise LoomError(str(exc)) from exc
         return {"ok": True}
-    await loom.memory().retain("agent-" + agent["agent"], _text(a.get("content"), "content", required=True), _text(a.get("context", ""), "context", 500) or "")
+    loom.shared.keep("agent-" + agent["agent"], _text(a.get("content"), "content", required=True), _text(a.get("context", ""), "context", 500) or "")
     return {"ok": True}
 
 
@@ -719,15 +702,8 @@ async def v_recall(loom, agent, a):
     scope = a.get("scope", "both")
     if scope not in ("tasks", "mine", "both"):
         raise LoomError("scope is tasks, mine or both")
-    mem, out = loom.memory(), []
-    try:
-        if scope in ("tasks", "both"):
-            out += [r | {"from": "tasks"} for r in await mem.recall("loom-tasks", q)]
-        if scope in ("mine", "both"):
-            out += [r | {"from": "mine"} for r in await mem.recall("agent-" + agent["agent"], q)]
-    except Exception as exc:
-        raise LoomError("Memory provider unavailable: " + str(exc)[:200], 503)
-    return {"provider": mem.name, "results": out}
+    banks = {"loom-tasks": "tasks", "agent-" + agent["agent"]: "mine"}
+    return await loom.shared.search({bank: name for bank, name in banks.items() if scope in (name, "both")}, q)
 
 
 def _chat(loom, agent, room, create=False):
@@ -780,7 +756,7 @@ TOOLS = [
       "labels": {"type": "array", "items": S}, "gate": {"type": "object"}, "needs": {"type": "object"}, "priority": I}, ["task_id"]),
     ("report_gate", "Report the gate result of an owned task (posted to its Room).", {**WS, "task_id": S, "passed": B, "summary": S, "numbers": {"type": "object"}}, ["task_id", "passed", "summary"]),
     ("send_task_for_review", "Move an owned task to review (needs a gate report, and a commit or, for a task without code, the field results).", {**WS, "task_id": S}, ["task_id"]),
-    ("complete_task", "Finish an owned task after its review (needs a gate report and released machine claims). Without a commit somebody else approves it.", {**WS, "task_id": S, "result": S}, ["task_id", "result"]),
+    ("complete_task", "Finish an owned task after its review (needs a gate report and released machine claims). Without a commit that is in the project folder on the tqArena computer somebody else approves it.", {**WS, "task_id": S, "result": S}, ["task_id", "result"]),
     ("cancel_task", "Cancel a task with a reason.", {**WS, "task_id": S, "reason": S}, ["task_id", "reason"]),
     ("add_task_comment", "Post a comment in the task's Room (no model turn starts).", {**WS, "task_id": S, "body": S}, ["task_id", "body"]),
     ("list_task_comments", "The task Room's messages.", {**WS, "task_id": S, "since_seq": I}, ["task_id"]),
@@ -920,26 +896,23 @@ def install(server, rooms):
 
     @router.get("/api/loom/memory")
     async def memory_get():
-        s = loom.memory_settings()
-        mem = loom.memory()
+        s, mem = loom.shared.settings(), loom.shared.provider()
         ok = None
         if isinstance(mem, memory_providers.Hindsight):
             try:
                 ok = await mem.health()
             except Exception:
                 ok = False
+        if ok:
+            loom.shared.send()
         configured = bool(s.pop("key_ciphertext", None))
-        return s | {"active": mem.name, "healthy": ok, "vault_key_configured": configured}
+        return s | {"active": mem.name, "healthy": ok, "vault_key_configured": configured, "waiting": loom.shared.waiting()}
 
     @router.get("/api/loom/memory/search")
     async def memory_search(q: str = ""):
         if not q.strip() or len(q) > 2000:
             raise HTTPException(422, "Search text is required (up to 2000 characters)")
-        mem = loom.memory()
-        try:
-            return {"provider": mem.name, "results": await mem.recall("loom-tasks", q.strip(), 10)}
-        except Exception as exc:
-            raise HTTPException(503, "Memory provider unavailable: " + str(exc)[:200]) from exc
+        return await loom.shared.search({"loom-tasks": "tasks"}, q.strip(), 10)
 
     @router.put("/api/loom/memory", dependencies=host)
     async def memory_put(req: Request):
@@ -948,7 +921,7 @@ def install(server, rooms):
             if not isinstance(payload, dict):
                 raise ValueError("Memory settings must be an object")
             key = payload.pop("vault_key", None)
-            previous = loom.memory_settings()
+            previous = loom.shared.settings()
             value = memory_providers.validate(payload)
             if value["embedding_engine_id"]:
                 server.workspace.project_embedding(value["embedding_engine_id"], value["embedding_model"])

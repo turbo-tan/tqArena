@@ -51,3 +51,44 @@ def test_add_and_remove_an_agent_in_an_open_room(page, arena):
     page.get_by_role('button', name='Remove @helper').click()
     expect(page.locator('#roomPeople [data-room-join=helper]')).to_have_count(1)
     assert arena.get(f'/api/rooms/{rid}').json()['agents'] == []
+
+
+def empty_room(page, arena):
+    arena.post('/api/loom/agents', {'name': 'helper', 'runtime': 'rest', 'rooms': '*'})
+    page.goto(arena.url + '/?room=' + arena.post('/api/rooms', {}).json()['id'])
+    expect(page.locator('#roomStartAction')).to_have_text('Add person')
+
+
+def test_a_press_counts_while_the_room_is_drawn_again(page, arena):
+    """An answer from the server between the press and the release must not take the button away (seen in WebKit)."""
+    empty_room(page, arena)
+    page.locator('#roomStartAction').hover()
+    page.mouse.down()
+    page.evaluate("document.dispatchEvent(new Event('tqa-engine-status'))")
+    page.mouse.up()
+    expect(page.locator('#personDialog')).to_be_visible()
+
+
+def test_a_room_without_a_model_offers_the_connected_agents_first(page, arena):
+    page.route('**/api/engines/status*', lambda route: route.fulfill(json={'engines': {'fixture': {'ok': False, 'error': 'down'}}}))
+    empty_room(page, arena)
+    start = page.locator('#roomStart')
+    page.wait_for_function('engineStatus.fixture?.ok === false')
+    expect(start.locator('button:visible')).to_have_text(['Add person', 'Connect a model'])
+    page.locator('#roomStartAction').click()
+    page.locator('#personDialog').get_by_role('button', name='Add @helper').click()
+    expect(page.locator('#roomAgentsLine')).to_contain_text('@helper')
+    expect(start).to_be_hidden()
+
+
+@pytest.mark.parametrize('way', ['person', 'new'])
+def test_agents_that_do_not_load_say_so_and_can_be_tried_again(page, arena, way):
+    empty_room(page, arena)
+    page.route('**/api/loom/presence', lambda route: route.fulfill(status=503, json={'detail': 'busy'}))
+    page.evaluate("way => way === 'new' ? people.start('new') : people.person()", way)
+    dialog = page.get_by_role('dialog')
+    expect(dialog.get_by_role('status')).to_contain_text('The connected agents could not be loaded.')
+    page.unroute('**/api/loom/presence')
+    dialog.get_by_role('button', name='Try again').click()
+    expect(dialog.get_by_text('@helper')).to_be_visible()
+    expect(dialog.get_by_role('button', name='Try again')).to_have_count(0)

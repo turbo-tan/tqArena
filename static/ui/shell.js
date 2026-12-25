@@ -13,7 +13,20 @@ window.arenaShell = (() => {
   // Places you look into for a moment: Close and Escape go back to where you were.
   const CLOSABLE = ["settings", "addins", "chats"];
   let current = "chat", talk = "chat", behind = "chat", heading = "", started = false;
-  let taskAt = {};  // what the page of Tasks shows: {task} or {chat: name of the agent}
+  let taskAt = {tab: "tasks"};  // what the page of Tasks shows: its tab, and {task} or {chat: name of the agent}
+
+  const tasksPage = () => byId("loomFrame").contentWindow;
+  // Goes to a tab of Tasks: inside the page that is open already, which is one step for the Back button, or to its own page.
+  function openTab(tab) {
+    const page = tasksPage();
+    if (page?.navigate && arenaTaskBar.TABS.includes(tab)) page.navigate(tab);
+    else if (page?.arenaTasks) page.arenaTasks.open(tab);
+    else go("tasks", {section: tab});
+  }
+  const taskBar = arenaTaskBar.make({panel: "loomFrame", go: openTab, page: () => tasksPage()?.arenaTasks?.page});
+  const taskBack = ui.iconButton("back", "All tasks", () => openTab(taskAt.tab), {id: "taskBack"});
+  byId("compareToggle").before(taskBar.node);
+  byId("sidebarToggle").after(taskBack);
 
   byId("skipLink").onclick = event => {
     event.preventDefault();
@@ -61,7 +74,7 @@ window.arenaShell = (() => {
     current = place;
     heading = "";
     if (place === "chat" || place === "room") talk = place;
-    if (place === "tasks" && (options.task || options.section)) taskAt = {task: options.task, chat: options.chat};
+    if (place === "tasks" && (options.task || options.section)) taskAt = {...taskAt, task: options.task, chat: options.chat, tab: options.task ? "tasks" : options.section};
     if (!CLOSABLE.includes(place)) behind = place;
     if (before !== place) actions[before]?.hide?.();
     document.body.dataset.place = place;
@@ -132,7 +145,7 @@ window.arenaShell = (() => {
     if (event.origin !== location.origin || event.source !== byId("loomFrame").contentWindow || current !== "tasks" ||
         data?.type !== "arena-task-route" || !TASK_TABS.includes(data.tab) ||
         (data.task !== null && (typeof data.task !== "string" || !ID.test(data.task)))) return;
-    taskAt = {task: data.task, chat: typeof data.chat === "string" ? data.chat : null};
+    taskAt = {task: data.task, chat: typeof data.chat === "string" ? data.chat : null, tab: data.tab, machines: data.machines === true};
     setAddress("tasks", {task: data.task, chat: taskAt.chat, section: data.task || data.tab === "tasks" ? undefined : data.tab}, true);
     sync();
     redraw();
@@ -160,6 +173,14 @@ window.arenaShell = (() => {
   });
   narrow.addEventListener("change", () => { mobileOpen = false; sync(); });
 
+  const placeName = () => heading || (current === "tasks" ? arenaTaskBar.name(taskAt.tab, narrow.matches) : TITLES[current]);
+  function syncTasks() {
+    const here = current === "tasks", open = here && Boolean(taskAt.task || taskAt.chat);
+    taskBar.node.hidden = !here;
+    taskBack.hidden = !open;
+    taskBack.setAttribute("aria-label", taskAt.chat ? "All chats" : "All tasks");
+    if (here) taskBar.show({tab: taskAt.tab || "tasks", machines: taskAt.machines, open});
+  }
   function sync() {
     const open = narrow.matches ? mobileOpen : desktopOpen, chat = current === "chat", room = current === "room";
     const named = chat || room || (current === "tasks" && Boolean(taskAt.task || taskAt.chat));
@@ -169,7 +190,7 @@ window.arenaShell = (() => {
     toggle.hidden = open && !narrow.matches;
     toggle.setAttribute("aria-expanded", String(open));
     byId("placeTitle").hidden = named;
-    byId("placeTitle").textContent = heading || TITLES[current];
+    byId("placeTitle").textContent = placeName();
     byId("chatTitle").hidden = !named;
     byId("moreMenuToggle").hidden = !(chat || room || named && narrow.matches);  // a task has its own row of buttons on a wide screen
     byId("moreMenuToggle").setAttribute("aria-label", room ? "Room menu" : chat ? "Chat menu" : "Conversation menu");
@@ -177,7 +198,8 @@ window.arenaShell = (() => {
     byId("placeClose").setAttribute("aria-label", "Close " + TITLES[current]);
     byId("compareToggle").hidden = !chat;
     byId("groupStat").hidden = !chat;
-    document.title = chat || room ? "tqArena" : (heading || TITLES[current]) + " - tqArena";
+    syncTasks();
+    document.title = chat || room ? "tqArena" : placeName() + " - tqArena";
     syncTitle();
     window.syncChatComposer?.();
   }
@@ -193,7 +215,7 @@ window.arenaShell = (() => {
   function openTalk(item) {
     closeSidebar();
     if (item.kind === "room") return window.openArenaRoom(item.id);
-    const there = item.kind === "task" ? {task: item.id} : {section: "chats", chat: item.agent}, page = byId("loomFrame").contentWindow;
+    const there = item.kind === "task" ? {task: item.id} : {section: "chats", chat: item.agent}, page = tasksPage();
     // The page of Tasks is open already: it goes there itself, which is one step for the Back button.
     if (current === "tasks" && page?.navigate) return page.navigate(there.section || "tasks", there.task, there.chat);
     go("tasks", there);
@@ -325,6 +347,7 @@ window.arenaShell = (() => {
   }
   function redraw() {
     if (!started) return;
+    syncTasks();
     const key = JSON.stringify([current, sessionId, window.currentArenaRoom?.()?.id, found,
       taskAt, chats.map(c => [c.id, c.title, c.updated]), arenaSwitcher.items, saved(arenaSwitcher.SEEN),
       agents.map(a => [a.id, a.title, a.status, a.connected]), chatFolder.key((found || chats).map(c => c.id))]);
@@ -353,7 +376,7 @@ window.arenaShell = (() => {
     go(place, {...to, replace: true, push: to.place !== null || place !== "chat"});
     if (url.searchParams.get("setup") === "1") { setAddress("settings", {section: "connections"}, true); go("settings", {section: "connections", push: false}); openConnect(); }
     refresh();
-    setInterval(() => { if (!sidebar.hidden) refresh(); }, 15000);
+    setInterval(() => { if (!sidebar.hidden || current === "tasks") refresh(); }, 15000);
   }
   return {
     go, start, sync, refresh, redraw, roomTitle, chatItems, exportChat, deleteChat, isSavedChat, narrow,

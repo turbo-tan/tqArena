@@ -23,13 +23,14 @@ def test_workspace_links_switch_tabs_without_reloading_chat(page, arena):
 
 
 @pytest.mark.critical
-def test_memory_search_marks_literal_matches(page, arena):
-    from test_loom import agent, finish, ok, task_room
+def test_memory_search_marks_literal_matches(page, arena, monkeypatch):
+    from test_loom import agent, finish, ok, project_commit, task_room
 
+    commit = project_commit(arena, monkeypatch, 'Shelf')
     ok(arena.put('/api/loom/memory', {'provider': 'builtin'}))
     worker = agent(arena, 'memory-check')['key']
-    task = task_room(arena, title='Copper Lighthouse notes', owner='memory-check')
-    finish(arena, worker, task, 'Keep <em>literal tags</em> as text. Copper alloys differ from microcopper. Model S25+.')
+    task = task_room(arena, title='Copper Lighthouse notes', owner='memory-check', project='Shelf')
+    finish(arena, worker, task, 'Keep <em>literal tags</em> as text. Copper alloys differ from microcopper. Model S25+.', commit)
 
     page.goto(arena.url + '/loom#memory')
     query = page.get_by_role('textbox', name='Search memory')
@@ -58,7 +59,7 @@ def test_local_model_agent_needs_a_profile(page, arena):
     posts = []
     page.on('request', lambda r: posts.append(r.post_data) if r.method == 'POST' and r.url.endswith('/api/loom/agents') else None)
     page.goto(arena.url + '/loom')
-    page.get_by_role('tab', name='Agents').click()
+    page.get_by_role('tab', name='Agents', exact=True).click()
     page.get_by_role('button', name='Add an agent').click()
     tile = page.get_by_role('radio', name='Local model')
     expect(tile).to_be_disabled()
@@ -74,7 +75,7 @@ def test_local_model_agent_needs_a_profile(page, arena):
 def test_local_model_agent_is_created_from_a_profile(page, arena):
     profile = arena.post('/api/profiles', {'engine': 'fixture', 'model': 'fixture-model', 'name': 'Helper model'}).json()
     page.goto(arena.url + '/loom')
-    page.get_by_role('tab', name='Agents').click()
+    page.get_by_role('tab', name='Agents', exact=True).click()
     page.get_by_role('button', name='Add an agent').click()
     expect(page.get_by_role('radio', name='Local model')).to_be_enabled()
     page.get_by_role('radio', name='Local model').click()
@@ -119,7 +120,7 @@ def test_mobile_project_filter_and_primary_task_action(page, arena):
     page.set_viewport_size({'width': 360, 'height': 640})
     page.goto(arena.url + '/loom')
     expect(page.get_by_role('button', name='New task', exact=True)).to_be_in_viewport()
-    page.get_by_role('button', name='Project: All projects').click()
+    page.get_by_role('button', name='Tasks menu').click()
     page.get_by_role('menuitemradio', name='Launch (1)').click()
     expect(page.get_by_role('button', name='Check launch', exact=False)).to_be_visible()
     expect(page.get_by_role('button', name='Check rollback', exact=False)).to_have_count(0)

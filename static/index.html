@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="/static/ui/theme.css">
 <link rel="stylesheet" href="/static/ui/season.css">
 <link rel="stylesheet" href="/static/ui/ui.css">
-<link rel="stylesheet" href="/static/ui/switcher.css"><link rel="stylesheet" href="/static/ui/thread-view.css"><link rel="stylesheet" href="/static/ui/chat.css">
+<link rel="stylesheet" href="/static/ui/switcher.css"><link rel="stylesheet" href="/static/ui/thread-view.css"><link rel="stylesheet" href="/static/ui/chat.css"><link rel="stylesheet" href="/static/ui/task-bar.css">
 <link rel="stylesheet" href="/static/ui/rooms.css">
 <link rel="stylesheet" href="/static/ui/places.css">
 <script src="/static/vendor/marked.min.js"></script>
@@ -379,7 +379,7 @@
 </div></div>
 <script src="/static/ui/ui.js"></script>
 <script src="/static/ui/scene.js"></script>
-<script src="/static/ui/agent-status.js"></script><script src="/static/ui/switcher.js"></script><script src="/static/ui/thread-view.js"></script><script src="/static/ui/shell.js"></script>
+<script src="/static/ui/agent-status.js"></script><script src="/static/ui/switcher.js"></script><script src="/static/ui/thread-view.js"></script><script src="/static/ui/task-bar.js"></script><script src="/static/ui/shell.js"></script>
 <script src="/static/ui/sign-in.js"></script>
 
 <script>
@@ -1793,7 +1793,7 @@ function connectCard({onClose, done = useConnection, word = "Start chatting"} = 
     say("Looking for models on this computer...");
     let rows;
     try {
-      rows = (await api("/api/setup/discovery?clients=false")).connections;
+      rows = (await ui.whenReleased(api("/api/setup/discovery?clients=false"))).connections;
     } catch (error) {
       if (number === scanNumber) say(error.message, true);
       return;
@@ -1803,7 +1803,7 @@ function connectCard({onClose, done = useConnection, word = "Start chatting"} = 
     if (onClose) rows = rows.filter(row => !row.engine_id || isExampleEngine(cfg.engines.find(e => e.id === row.engine_id) || {}));
     found.replaceChildren(...rows.map(foundCard));
     // A model that runs already comes first. Without one, tqArena offers to get one. In Settings that offer has its own card.
-    const offered = !rows.length && !onClose && await window.localEngine?.offer(local, done);
+    const offered = !rows.length && !onClose && await ui.whenReleased(window.localEngine?.offer(local, done));
     if (number !== scanNumber) return;
     local.hidden = !offered;
     how.hidden = Boolean(offered);

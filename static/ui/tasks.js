@@ -4,8 +4,8 @@
 window.arenaTasks = (() => {
   const {el} = ui, $ = id => document.getElementById(id);
   const embedded = new URLSearchParams(location.search).get("embedded") === "1";
+  $("tasksHeader").hidden = embedded;
   const HERE = ["tasks", "chats", "agents", "memory"];
-  const TABS = {tasks: "Tasks", chats: "Direct messages", agents: "Agents", memory: "Memory", calendar: "Calendar", machines: "Machines"};
   let csrf = "";
   // Reads who is signed in once; every change carries its token.
   const ready = fetch("/api/auth/status").then(reply => reply.json()).then(status => { csrf = status.csrf || ""; return status; });
@@ -30,30 +30,36 @@ window.arenaTasks = (() => {
   }
   const open = tab => location.assign(address(tab));
 
+  // The row with the title and the tabs (task-bar.js). In the frame the shell draws it, so that there is one row and not two.
   // pick(tab): changes the part inside the open page; the other tabs load their own page.
+  let bar = null, at = {}, heading = null;
   function header(current, {machines = true, pick} = {}) {
-    const names = Object.keys(TABS).filter(tab => machines || HERE.includes(tab));
-    $("tasksHeader").replaceChildren(...[
-      !embedded && el("a", {href: "/?view=tasks", class: "button ghost", icon: "back"}, "Back to tqArena"),
-      el("div", {role: "tablist", "aria-label": "Tasks"}, names.map(tab => el("button", {role: "tab", id: "tab-" + tab, "aria-controls": "view",
-        onclick: () => { if (pick && HERE.includes(tab)) pick(tab); else if (tab !== current) open(tab); }}, TABS[tab]))),
-    ].filter(Boolean));
+    at.machines = machines;
+    if (!embedded) {
+      const go = tab => { if (pick && HERE.includes(tab)) pick(tab); else if (tab !== at.tab) open(tab); };
+      bar = arenaTaskBar.make({panel: "view", go, page: () => shared.page});
+      heading = el("span", {class: "place-title"});
+      $("tasksHeader").replaceChildren(el("a", {href: "/?view=tasks", class: "button ghost back", icon: "back", "aria-label": "Back to tqArena"}, el("span", {}, "Back to tqArena")),
+        heading, el("span", {class: "sp"}), bar.node);
+      const count = () => { if (!document.hidden) window.arenaSwitcher?.load().then(() => bar.show({})).catch(() => {}); };
+      document.addEventListener("arena-seen", () => bar.show({}));
+      count();
+      setInterval(count, 15000);
+    }
     select(current);
     if (!HERE.includes(current)) tell(current);
   }
-  function select(current) {
-    for (const tab of document.querySelectorAll("#tasksHeader [role=tab]")) {
-      const on = tab.id === "tab-" + current;
-      tab.setAttribute("aria-selected", String(on));
-      tab.tabIndex = on ? 0 : -1;
-      if (on) tab.parentNode.scrollLeft = tab.offsetLeft - 60;
-    }
+  // isOpen: a task or a chat is open. Its name is in the page then.
+  function select(current, isOpen = false) {
+    at.tab = current;
+    bar?.show({...at, open: isOpen});
+    if (heading) { heading.textContent = arenaTaskBar.name(current, matchMedia("(max-width:800px)").matches); heading.hidden = isOpen; }
   }
   // The address of the shell follows what its frame shows.
   function tell(tab, task = null, chat = null) {
-    if (embedded && window.parent !== window) window.parent.postMessage({type: "arena-task-route", task, chat, tab}, location.origin);
+    if (embedded && window.parent !== window) window.parent.postMessage({type: "arena-task-route", task, chat, tab, machines: Boolean(at.machines)}, location.origin);
   }
-  /* The title of a task or a direct message. Alone on its page it opens the list of all conversations; in the frame the title of
+  /* The title of a task or of a chat with an agent. Alone on its page it opens the list of all conversations; in the frame the title of
      the shell does that. open: {task} or {chat}; go(tab, task, chat) moves inside this page. */
   function title(level, text, open, go) {
     if (embedded) return el(level, {class: "in-frame"}, text);
@@ -67,5 +73,7 @@ window.arenaTasks = (() => {
     if (found) node.append(el("div", {class: "row"}, el("button", {class: "pri", icon: "preview", onclick: () => app.openArtifact(found.src, found.title)}, "Preview")));
     return node;
   }
-  return {title, previewable, api, ready, embedded, address, open, header, select, tell};
+  // page: what the open page offers to the row: {add(tab), projects()}. The shell reads it too.
+  const shared = {title, previewable, api, ready, embedded, address, open, header, select, tell, page: null};
+  return shared;
 })();

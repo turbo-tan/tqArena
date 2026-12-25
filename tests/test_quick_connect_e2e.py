@@ -51,6 +51,28 @@ def test_connect_from_plain_address_and_chat(page, arena, engine, width):
     expect(page.locator('.msg.asst')).to_contain_text('Hello from quick connect')
 
 
+@pytest.mark.parametrize('width', [320, 390, 1280])
+def test_a_press_counts_while_the_search_for_servers_ends(page, arena, width):
+    """The result of the search moves the buttons. It has to wait for a finger or a mouse button that is down."""
+    config = arena.get('/api/config').json()
+    arena.put('/api/config', {**config, 'engines': []})
+    page.set_viewport_size({'width': width, 'height': 900})
+    held = []
+    page.route('**/api/setup/discovery*', lambda route: held.append(route))
+    with page.expect_request('**/api/setup/discovery*'):
+        page.reload()
+    card = page.locator('.onboarding')
+    button = card.get_by_role('button', name='Enter an address')
+    button.hover()
+    page.mouse.down()
+    with page.expect_response('**/api/setup/discovery*'):
+        held.pop().continue_()
+    page.evaluate('new Promise(done => setTimeout(done, 300))')  # a person presses this long
+    page.mouse.up()
+    expect(card.locator('.ob-url')).to_be_focused()
+    expect(card).to_contain_text('No model server found at the usual addresses.')
+
+
 def test_add_engine_with_key_preserves_existing_engine(page, arena, engine):
     original = arena.get('/api/config').json()['engines'][0]
     go(page, 'settings', 'connections')

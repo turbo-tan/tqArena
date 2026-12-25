@@ -93,7 +93,8 @@ def test_mobile_calendar_books_and_cancels_recurring_slots(page, ops_arena):
     page.goto(arena.url)
     go(page, "tasks")
     frame = page.frame_locator("#loomFrame")
-    frame.get_by_role("tab", name="Calendar", exact=True).click()
+    page.get_by_role("button", name="Tasks menu").click()
+    page.get_by_role("menuitem", name="Calendar").click()
     expect(page).to_have_url(arena.url + "/?view=tasks&section=calendar")
     page.reload()  # the address opens the calendar again
     expect(frame.get_by_role("button", name="Book a machine")).to_be_enabled()

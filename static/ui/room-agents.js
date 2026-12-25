@@ -30,10 +30,28 @@ window.roomAgents = (() => {
     }
   }
 
+  /* Asks for the agents and gives them to show(). It never ends without a word: after a moment it says that it is still asking,
+     and an error has a button to try again. */
+  function load(box, show) {
+    box.hidden = true;
+    const late = setTimeout(() => { box.replaceChildren(el("p", {class: "help", role: "status"}, "Looking for connected agents...")); box.hidden = false; }, 500);
+    api("/api/loom/presence").then(({agents}) => {
+      clearTimeout(late);
+      box.replaceChildren();
+      box.hidden = true;
+      show(agents);
+    }, () => {
+      clearTimeout(late);
+      box.replaceChildren(el("div", {class: "row wrap"}, el("span", {class: "help", role: "status"}, "The connected agents could not be loaded."),
+        el("button", {icon: "retry", onclick: () => load(box, show)}, "Try again")));
+      box.hidden = false;
+    });
+  }
+
   /* In "Add a person" of an open Room: agents are one click, a model needs the form below. */
   function choices(room, done) {
     const box = el("div", {class: "stack", hidden: true});
-    api("/api/loom/presence").then(({agents}) => {
+    load(box, agents => {
       const free = agents.filter(({agent}) => !room.agents?.includes(agent) && !room.participants.some(person => person.slug === agent));
       if (!free.length || !mayChange()) return;
       box.append(el("b", {}, "Connected agents"), el("div", {class: "row wrap"}, free.map(({agent}) => {
@@ -41,14 +59,14 @@ window.roomAgents = (() => {
         return join;
       })), el("b", {}, "Or a model"));
       box.hidden = false;
-    }).catch(() => {});
+    });
     return box;
   }
 
   /* In "New room": a Room with connected agents only, no model needed. */
   function starter(title, done) {
     const box = el("div", {class: "stack", hidden: true, id: "roomWithAgents"});
-    api("/api/loom/presence").then(({agents}) => {
+    load(box, agents => {
       if (!agents.length || !mayChange()) return;
       const ticks = agents.map(({agent, status}) => el("input", {type: "checkbox", value: agent, checked: ["listening", "working"].includes(status)}));
       const start = el("button", {class: "pri", icon: "chat", onclick: () => ui.busy(start, "Creating...", async () => {
@@ -64,7 +82,7 @@ window.roomAgents = (() => {
       box.append(el("b", {}, "Your connected agents"), el("div", {class: "row wrap"}, ticks.map(tick => el("label", {class: "check"}, tick, "@" + tick.value)), start),
         el("b", {}, "Or a discussion between models"));
       box.hidden = false;
-    }).catch(() => {});
+    });
     return box;
   }
 

@@ -224,7 +224,9 @@ def test_mobile_task_booking_and_node_management(page, ops_arena):
     expect(draft).to_have_value("Keep this draft during a refresh.")
     expect(draft).to_be_focused()
     expect(activity.get_by_text("Never", exact=True)).to_be_visible()
-    frame.get_by_role("tab", name="Machines", exact=True).click()
+    page.get_by_role("button", name="All tasks").click()  # the tabs come back
+    page.get_by_role("button", name="Tasks menu").click()
+    page.get_by_role("menuitem", name="Machines").click()
     expect(page).to_have_url(arena.url + "/?view=tasks&section=machines")
     link = frame.get_by_role("link", name="Open task", exact=True)
     expect(link).to_have_attribute("href", "/?task=" + rid)

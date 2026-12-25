@@ -56,9 +56,9 @@ def test_blocking_needs_a_reason_and_the_reason_is_kept(page, arena):
 def test_chat_on_an_agent_opens_its_chat(page, arena):
     agent(arena, 'reader')
     page.goto(arena.url + '/loom')
-    page.get_by_role('tab', name='Agents').click()
+    page.get_by_role('tab', name='Agents', exact=True).click()
     page.get_by_role('button', name='Chat', exact=True).click()
-    expect(page.get_by_role('tab', name='Direct messages')).to_have_attribute('aria-selected', 'true')
+    expect(page.get_by_role('tab', name='Chat with agents')).to_have_attribute('aria-selected', 'true')
     expect(page.get_by_role('textbox', name='Message to @reader')).to_be_visible()
 
 
@@ -79,7 +79,7 @@ def test_the_calendar_without_machines_leads_to_adding_one(page, arena, owner):
     frame.get_by_label('Machine name').fill('box-1')
     frame.get_by_role('button', name='Add machine').click()
     expect(frame.locator('table').first).to_contain_text('box-1')
-    expect(frame.get_by_role('tab', name='Machines')).to_have_attribute('aria-selected', 'true')
+    expect(page.get_by_role('tab', name='Machines')).to_have_attribute('aria-selected', 'true')
 
 
 def test_a_page_written_in_a_task_opens_beside_it(page, arena):

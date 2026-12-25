@@ -7,13 +7,13 @@ In a Room, several models and agents share one discussion with you, in one threa
 | Ask one model, or compare several side by side | **Chat** |
 | Discuss something with several models and agents | **Rooms** |
 | Give work a goal, an owner and a result | **Tasks** |
-| Write to one agent alone | **Tasks**, then **Direct messages** |
+| Write to one agent alone | **Tasks**, then **Chat with agents** |
 
 Press the title at the top to go to another Room, task or person: the list has a search, the pinned ones first, then the newest,
 and a blue mark for what you have not read on this device. On a wide screen the same list is at the left. Each one has its own address, so
 links and the Back button work (`tq_arena/conversations.py`, `static/ui/switcher.js`).
 
-A long conversation has three views, in Rooms, tasks and direct messages. **View** is at the top on a wide screen and in the menu behind
+A long conversation has three views, in Rooms, tasks and chats with agents. **View** is at the top on a wide screen and in the menu behind
 the three dots on a phone; the choice is kept on this device.
 
 | View | What you see |

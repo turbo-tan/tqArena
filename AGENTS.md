@@ -139,7 +139,8 @@ Remote engines (e.g. on a GPU box): prefer an SSH tunnel `ssh -N -L 8080:127.0.0
 | `tq_arena/agent_tools.py` | Read-only agent tools offered in chats and Rooms |
 | `tq_arena/workspace.py`, `workspace_extras.py`, `memory_providers.py`, `moraine_import.py` | Knowledge, retrieval, memory, project decisions, Moraine import; scheduled prompts and isolated Python |
 | `tq_arena/presence.py` | Which agent is listening, working or away, has received a message, is answering (`static/ui/presence.js`, words: `agent-status.js`) |
-| `tq_arena/conversations.py` | The one list of Rooms, tasks and direct messages (`static/ui/switcher.js`: sidebar and sheet). The three views of a long conversation are `static/ui/thread-view.js` |
+| `tq_arena/conversations.py` | The one list of Rooms, tasks and chats with agents (`static/ui/switcher.js`: sidebar and sheet). The three views of a long conversation are `static/ui/thread-view.js`. The row of tabs of Tasks (shell header, or a page alone) and the list of projects are `static/ui/task-bar.js` |
+| `tq_arena/shared_memory.py`, `task_commit.py` | What finished tasks leave behind: kept here first, sent to Hindsight when it answers. Whether the commit of a task exists |
 | `tq_arena/doctor.py` | `tqarena doctor`: checks the installation, the models and the agents; changes nothing |
 | `tq_arena/startup.py` | Steps of the `tqarena` command before the server runs: create the vault, https files |
 | `tq_arena/auth.py`, `login_limits.py`, `vault.py`, `team.py`, `mfa.py`, `access.py`, `local_owner.py` | Login, CSRF, vault, accounts, MFA, fail-closed access policy, `--no-login` |

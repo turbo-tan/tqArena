@@ -29,7 +29,7 @@ from contextlib import contextmanager
 
 import httpx
 from PIL import Image, ImageDraw, ImageFont
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Error as PlaywrightError, expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 SIZE = (1280, 800)
@@ -160,7 +160,7 @@ class Recorder:
         self.size = size
         self.page, self.frames, self.mouse, self.clicks, self.cuts = page, [], [], [], []
         self.at = (size[0] * .62, size[1] * .55)
-        self.poster = None
+        self.poster, self.steps = None, []
 
     def start(self):
         self.page.mouse.move(*self.at)
@@ -231,6 +231,26 @@ class Recorder:
     def still(self):
         self.poster = time.time()
 
+    def drawn(self, seconds, during):
+        """A 3D scene, picture by picture: the clock of the page moves on only after each picture (page.clock.install() before the
+        page opens). So a computer that draws slowly gives the same clip as a fast one. during(second) moves the mouse."""
+        page, began, moments = self.page, time.time(), []
+        for ahead in (1, 4, 10, 20):  # the page may be busy, and its clock cannot be stopped at a moment that has passed
+            try:
+                page.clock.pause_at(time.time() + ahead)
+                break
+            except PlaywrightError:
+                continue
+        for number in range(round(seconds * FPS)):
+            during(number / FPS)
+            page.clock.run_for(1000 // FPS)
+            page.evaluate("""step => document.getAnimations().forEach(move => { if (move.playState === 'running') move.pause(); move.currentTime += step; })""", 1000 // FPS)
+            picture = page.screenshot(type='jpeg', quality=95)
+            moments.append(time.time())
+            self.frames.append((moments[-1], picture))
+            self.mouse.append((moments[-1], *self.at))
+        self.steps.append((began, time.time(), moments))
+
     # From here on: after the recording.
     @staticmethod
     def faster(began, ended, most):
@@ -239,12 +259,16 @@ class Recorder:
 
     def timeline(self):
         """(moment in the recording, how much faster) for each picture of the clip."""
+        self.frames.sort(key=lambda frame: frame[0])
         parts, at = [], self.begin
-        for began, ended, most in self.cuts:
-            parts += [(at, began, 1), (began, ended, self.faster(began, ended, most))]
+        for began, ended, most in sorted(self.cuts + self.steps, key=lambda cut: cut[0]):
+            parts += [(at, began, 1), (began, ended, most if isinstance(most, list) else self.faster(began, ended, most))]
             at = ended
         result = []
         for began, ended, faster in [*parts, (at, self.end, 1)]:
+            if isinstance(faster, list):
+                result += [(moment, 1) for moment in faster]
+                continue
             step, moment = faster / FPS, began
             while moment < ended:
                 result.append((moment, faster))
@@ -458,20 +482,49 @@ def room(page, rec, demo):
 
 
 def scene(page, rec, demo):
+    """A snow globe, in the colours of Christmas. The answer is kept in <out>/3d-scene.json, next to the page that the preview runs."""
+    config = demo.http.get('/api/config').json()
+    config['engines'][0]['capabilities'] = {'thinking': True}
+    demo.send('PUT', '/api/config', config)
+    demo.send('POST', '/api/profiles', {'engine': 'local', 'model': demo.options.model, 'name': 'Quick', 'params': {'thinking': False}, 'default': True})
+    page.add_init_script("""if (top === window) { localStorage['tq.glass'] = 'christmas'; localStorage['tqa.season'] = 'on';
+        localStorage['tqa.ui.v2'] = JSON.stringify({...JSON.parse(localStorage['tqa.ui.v2'] || '{}'), themeVersion: 1, theme: 'dark'}); }""")
+    page.clock.install()
     page.goto(demo.url)
     expect(page.locator('#toolMenuToggle')).to_be_enabled()
+    page.wait_for_timeout(1500)
     rec.start()
-    rec.rest(.5)
-    rec.type(page.locator('#prompt'), 'Make a three.js scene: a sailboat with a white sail on gentle blue waves, on a sunny day.')
+    rec.rest(.4)
+    rec.click(page.locator('#prompt'), dx=.3)
+    page.locator('#prompt').press_sequentially('Make a cozy 3D snow globe with three.js: a little snowy village with warm windows, many big white snowflakes that keep '
+                                               'falling, bright soft light. It turns slowly, and the whole globe is in view.', delay=6)
+    rec.rest(.3)
     rec.send(page.locator('#send'), page.locator('#main'))
-    with rec.shortened(5):
+    with rec.shortened(3):
         answered(page, 1)
-        expect(page.locator('#previewStatus')).to_have_text('Running', timeout=30_000)
+        expect(page.locator('#previewStatus')).to_have_text('Running', timeout=60_000)
+        page.wait_for_timeout(2500)
     expect(page.locator('#previewError')).to_be_hidden()
-    rec.point(page.locator('#mFrame'), dx=.7, dy=.8)
-    rec.rest(4)
-    rec.still()
-    rec.rest(4)
+    box = page.locator('#mFrame').bounding_box()
+    middle = (box['x'] + box['width'] * .62, box['y'] + box['height'] * .55)
+    rec.point(page.locator('#mFrame'), dx=.62, dy=.55)
+
+    def hand(second):  # the globe turns by itself, then the mouse turns it, then it goes on
+        part = min(1, max(0, (second - 6) / 3))
+        rec.at = (middle[0] - box['width'] * .35 * part * part * (3 - 2 * part), middle[1])
+        page.mouse.move(*rec.at)
+        if 1 <= second < 1.4:
+            page.mouse.wheel(0, 40)  # a little further away
+        elif second == 6:
+            page.mouse.down()
+        elif second == 9:
+            page.mouse.up()
+        elif second == 4:
+            rec.still()
+
+    rec.drawn(14, hand)
+    chats = [demo.http.get('/api/sessions/' + chat['id']).json() for chat in demo.http.get('/api/sessions').json()]
+    (demo.options.out / '3d-scene.json').write_text(json.dumps({'chats': chats, 'page': page.evaluate('mSrc')}))
 
 
 def notebook(page, rec, demo):

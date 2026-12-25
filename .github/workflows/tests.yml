@@ -48,7 +48,8 @@ jobs:
         run: uv run --no-sync python -m pytest -m 'e2e and not live' -q
       - name: Firefox and WebKit critical workflows
         if: matrix.browser != 'chromium'
-        run: uv run --no-sync python -m pytest -m 'e2e and critical and not live' -q
+        # Firefox draws WebGL only with a display, also when headless. A runner has none: Xvfb gives it one, Mesa draws in software.
+        run: ${{ matrix.browser == 'firefox' && 'xvfb-run -a ' || '' }}uv run --no-sync python -m pytest -m 'e2e and critical and not live' -q
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

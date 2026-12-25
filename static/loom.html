@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/static/ui/theme.css">
 <link rel="stylesheet" href="/static/ui/season.css">
 <link rel="stylesheet" href="/static/ui/ui.css">
-<link rel="stylesheet" href="/static/ui/tasks.css"><link rel="stylesheet" href="/static/ui/switcher.css"><link rel="stylesheet" href="/static/ui/thread-view.css">
+<link rel="stylesheet" href="/static/ui/task-bar.css"><link rel="stylesheet" href="/static/ui/tasks.css"><link rel="stylesheet" href="/static/ui/switcher.css"><link rel="stylesheet" href="/static/ui/thread-view.css">
 <script src="/static/ui/theme.js"></script>
 <style>
 /* Layout of the Tasks page. Colours come from theme.css, buttons, fields and dialogs from ui.css. */
@@ -21,11 +21,10 @@ dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 10px;margin:0;f
 .mute{color:var(--muted)}.small{font-size:var(--size-small)}
 .board-tools{display:flex;align-items:flex-start;gap:var(--space-3);margin-bottom:var(--space-3)}
 .project-picker{max-width:min(340px,100%)}.project-picker>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.project-tabs{flex:1;min-width:0}
-.project-row{display:flex;gap:2px}.project-row[hidden]{display:none}.project-row>:first-child{flex:1;min-width:0}
-.menu .project-row .project-pin{flex:none;width:var(--target);justify-content:center;padding:0;color:var(--muted)}
-.menu .project-row .project-pin[aria-checked=true]{background:var(--accent-soft);color:var(--accent)}.menu .project-row .project-pin[aria-checked]::after{content:none}
-.project-menu>input{width:100%;margin-bottom:6px}.project-menu>.help{margin:6px 10px}
 .board-tools>.pri{margin-left:auto;white-space:nowrap}
+.project-chip{display:none;position:relative;min-height:32px;padding:2px 10px;border-radius:16px;background:var(--accent-soft);color:var(--accent)}.project-chip::after{content:"";position:absolute;inset:-6px 0}
+.project-chip>i{display:inline-flex}#newChat .list button{justify-content:flex-start}
+.project-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:var(--space-3);overflow-x:auto}
 .col{display:flex;flex-direction:column;gap:10px;min-height:200px;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius);background:var(--raised)}
 .col.empty{min-height:0}
@@ -70,7 +69,7 @@ dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 10px;margin:0;f
 #taskChanges pre{max-height:32dvh;overflow:auto}
 @media(max-width:800px){
   main{padding-inline:var(--space-3)}.side:not(dialog){max-width:none}
-  .project-tabs{display:none}.project-picker{flex:1;min-width:0;justify-content:flex-start}.project-picker>.chevron{margin-left:auto}
+  .board-tools>:not(.project-chip),.section-head .wide{display:none}.board-tools:not(:has(.project-chip)){display:none}.board-tools>.project-chip{display:inline-flex;margin-top:6px}
   .board{grid-template-columns:minmax(0,1fr);overflow:visible}.col{min-height:0}
   .chatlist{flex:1 1 100%}.chats:has(.thread[data-agent]) .chatlist,.in-frame{display:none}.split:has(.next)>.side{order:-1}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{min-height:0}
@@ -149,7 +148,7 @@ dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 10px;margin:0;f
 <script src="/static/vendor/marked.min.js"></script>
 <script src="/static/vendor/purify.min.js"></script>
 <script src="/static/ui/ui.js"></script>
-<script src="/static/ui/tasks.js"></script>
+<script src="/static/ui/task-bar.js"></script><script src="/static/ui/tasks.js"></script>
 <script src="/static/ui/agent-status.js"></script><script src="/static/ui/switcher.js"></script><script src="/static/ui/thread-view.js"></script><script src="/static/ui/presence.js"></script>
 <script>
 "use strict";
@@ -181,7 +180,7 @@ function route() {
   tab = task ? "tasks" : TABS.includes(want) ? want : "tasks";
   openTask = task;
   openChat = tab === "chats" ? new URLSearchParams(location.search).get("chat") : null;
-  arenaTasks.select(tab);
+  arenaTasks.select(tab, Boolean(openTask || openChat));
   arenaTasks.tell(tab, openTask, openChat);
   render();
 }
@@ -225,61 +224,47 @@ function missingTask() {
 }
 
 // The projects: a list to search, and the pinned ones as tabs next to it. Pins belong to this browser.
-let projectMenu = null;
-function pinnedProjects() {
-  try { const names = JSON.parse(localStorage.getItem("tqa.projects.pinned")); return Array.isArray(names) ? names : []; } catch { return []; }
+let projectMenu = null, projectList = [], addAgent = null;
+const projects = () => ({list: projectList, current: project, choose: name => { project = name; render(); }});
+// What "+" and the menu in the row of tabs do on a phone.
+arenaTasks.page = {
+  projects,
+  add: at => Promise.resolve(at === "tasks" ? newTask() : at === "agents" ? addAgent?.() : newChat()).catch(fail),
+};
+async function newChat() {
+  const {chats} = await api("GET", "/api/loom/chats");
+  const box = ui.dialog("newChat", "New chat with", [chats.length ? el("div", {class: "list"}, chats.map(c =>
+    el("button", {class: "ghost", onclick: () => { box.close(); navigate("chats", null, c.agent); }}, "@" + c.agent)))
+    : ui.empty("No agents yet.", el("button", {class: "pri", icon: "plus", onclick: () => { box.close(); navigate("agents"); }}, "Add an agent"))], {class: "small"});
 }
-function projectPicker(projects) {
-  const labelOf = p => (p.name || "No project") + " (" + p.open + ")" + (p.needs_you ? ", " + p.needs_you + " for you" : "");
-  const choose = name => { project = name; render(); };
-  const current = projects.find(p => p.name === project), pins = pinnedProjects();
+function projectPicker() {
+  const {projectName: labelOf, pinned, projectItems} = arenaTaskBar, {list, choose} = projects();
+  const current = list.find(p => p.name === project);
   const button = el("button", {class: "project-picker", icon: "folder", "aria-label": "Project: " + (current ? labelOf(current) : "All projects")},
     el("span", {}, current ? labelOf(current) : "All projects"), el("i", {class: "chevron", icon: "down"}));
-  const row = p => {
-    const name = p.name || "No project", pinned = pinnedProjects().includes(p.name);
-    const pin = el("button", {class: "project-pin", role: "menuitemcheckbox", icon: "pin", "aria-checked": String(pinned), "aria-label": "Show " + name + " as a tab", onclick: () => {
-      const names = pinnedProjects(), on = !names.includes(p.name);
-      try { localStorage.setItem("tqa.projects.pinned", JSON.stringify(on ? [...names, p.name] : names.filter(n => n !== p.name))); } catch {}
-      pin.setAttribute("aria-checked", String(on));
-    }});
-    return el("div", {class: "project-row", role: "none", "data-name": name.toLowerCase()},
-      el("button", {role: "menuitemradio", "aria-checked": String(project === p.name), onclick: () => choose(p.name)}, el("span", {}, labelOf(p))), pin);
-  };
-  projectMenu = ui.menu(button, () => {
-    const none = el("p", {class: "help", hidden: true, role: "status"}, "No project with this name.");
-    const rows = projects.map(row);
-    const search = el("input", {type: "search", "aria-label": "Search projects", placeholder: "Search projects", autocomplete: "off", oninput: () => {
-      const words = search.value.trim().toLowerCase();
-      for (const node of rows) node.hidden = !node.dataset.name.includes(words);
-      none.hidden = rows.some(node => !node.hidden);
-    }, onkeydown: event => {
-      // In the field, Home and End move the cursor. Enter takes the first project that is left.
-      if (["Home", "End"].includes(event.key)) event.stopPropagation();
-      if (event.key !== "Enter") return;
-      event.preventDefault();
-      rows.find(node => !node.hidden)?.querySelector("button").click();
-    }});
-    return [search, el("button", {role: "menuitemradio", "aria-checked": String(project === null), onclick: () => choose(null)}, el("span", {}, "All projects")), ...rows, none];
-  }, {label: "Projects", onOpen: node => {
+  projectMenu = ui.menu(button, () => projectItems(projects()), {label: "Projects", onOpen: node => {
     node.classList.add("project-menu");
     node.addEventListener("toggle", event => { if (event.newState === "closed") render(); });
     setTimeout(() => node.querySelector("input").focus());
   }});
-  const tabs = pins.map(name => projects.find(p => p.name === name)).filter(Boolean);
+  const tabs = pinned().map(name => list.find(p => p.name === name)).filter(Boolean);
   return [button, tabs.length > 0 && el("div", {class: "row project-tabs", role: "group", "aria-label": "Pinned projects"},
     el("button", {"aria-pressed": String(project === null), onclick: () => choose(null)}, "All"),
-    ...tabs.map(p => el("button", {"aria-pressed": String(project === p.name), onclick: () => choose(p.name)}, labelOf(p))))];
+    ...tabs.map(p => el("button", {"aria-pressed": String(project === p.name), onclick: () => choose(p.name)}, labelOf(p)))),
+    // On a phone the list is in the menu of the header; this chip says that only one project is shown.
+    current && el("button", {class: "project-chip", "aria-label": "Show all projects, not only " + (project || "No project"), onclick: () => choose(null)}, el("span", {}, project || "No project"), el("i", {icon: "close"}))];
 }
 
 async function renderBoard(revision) {
-  const projects = (await api("GET", "/api/loom/projects")).projects;
+  const found = (await api("GET", "/api/loom/projects")).projects;
   if (revision !== renderRevision) return;
-  if (project !== null && !projects.some(p => p.name === project)) project = null;
+  projectList = found;
+  if (project !== null && !found.some(p => p.name === project)) project = null;
   const tasks = (await api("GET", "/api/loom/tasks" + (project !== null ? "?project=" + encodeURIComponent(project) : ""))).tasks;
   if (revision !== renderRevision) return;
   if (projectMenu?.isOpen()) return;  // it draws the board again when it closes
   const picker = el("div", {class: "board-tools"},
-    ...projectPicker(projects),
+    ...projectPicker(),
     el("button", {class: "pri", icon: "plus", onclick: () => newTask().catch(fail)}, "New task"));
   const cols = [
     ["For you", "needs", t => ["review", "blocked"].includes(t.state)],
@@ -773,7 +758,7 @@ async function renderTask(task, revision, background) {
         if (note) move("cancelled", "Cancelled: " + note);
       }}, "Cancel task")) : null);
   $("view").replaceChildren(
-    el("div", {class: "row task-head"}, el("button", {class: "ghost", icon: "back", onclick: () => navigate("tasks")}, "All tasks"),
+    el("div", {class: "row task-head"}, el("button", {class: "ghost" + (embedded ? " in-frame" : ""), icon: "back", onclick: () => navigate("tasks")}, "All tasks"),
       arenaTasks.title("h1", card.title || "(untitled)", {task}, navigate), stateMark(card.state),
       el("span", {class: "sp"}), viewButton(),
       ownerSignedIn ? el("button", {icon: "code", onclick: () => openChanges(task)}, "Coding session") : null,
@@ -865,6 +850,7 @@ function memoryBox(m) {
   })}, "Save");
   return el("section", {class: "side", "aria-label": "Memory"},
     el("div", {class: "card-head"}, el("h2", {}, "Where memory is kept"), el("span", {class: "status", "data-state": look}, text)),
+    m.provider === "hindsight" && m.waiting ? el("p", {class: "help", role: "status"}, `${m.waiting} ${m.waiting === 1 ? "result waits" : "results wait"} for Hindsight. tqArena keeps them and sends them when it answers.`) : null,
     choices, fields, el("details", {class: "fold"}, el("summary", {}, "Search by meaning"),
       el("div", {class: "stack"}, el("p", {class: "help"}, "A connection with an embedding model finds related notes, not only the same words."),
         ui.field("Connection ID", embedEngine), ui.field("Model", embedModel))),
@@ -987,7 +973,7 @@ async function renderMemory() {
         result.prepend(el("span", {class:"memory-result-kind"}, result.querySelector("mark") ? "Text match" : "Related result"));
         return result;
       });
-      out.replaceChildren(...(results.length ? results : [el("span", {class: "mute"}, "Nothing found.")]));
+      out.replaceChildren(...(r.note ? [el("p", {class: "help", role: "status"}, r.note)] : []), ...(results.length ? results : [el("span", {class: "mute"}, "Nothing found.")]));
     } catch (e) {
       if (id === searchId) out.replaceChildren(el("p", {class: "field-error", role: "alert", icon: "warn"}, e.message));
     }
@@ -1044,11 +1030,11 @@ async function renderAgents() {
       el("span", {class: "status", "data-state": look, title: isModel && note !== "idle" ? note : undefined}, text),
       el("button", {icon: "chat", onclick: () => navigate("chats", null, a.agent)}, "Chat"), more);
   });
-  const add = () => { const rt = models.profiles.length ? "model" : (local.find(r => r.one_click) || {runtime: "claude_code"}).runtime; wizard = {runtime: rt, name: suggestName(rt, taken)}; renderAgents(); };
+  const add = addAgent = () => { const rt = models.profiles.length ? "model" : (local.find(r => r.one_click) || {runtime: "claude_code"}).runtime; wizard = {runtime: rt, name: suggestName(rt, taken)}; renderAgents(); };
   const main = el("div", {class: "thread narrow"},
-    wizard ? connectWizard(local, taken, models) : el("div", {class: "section-head"}, el("div", {}, el("h2", {}, "Agents"),
+    wizard ? connectWizard(local, taken, models) : el("div", {class: "section-head"}, el("div", {}, el("h2", {class: "wide"}, "Agents"),
       el("p", {class: "help"}, "They take tasks and answer in chats. They never see your passwords or keys.")),
-      el("button", {class: "pri", icon: "plus", onclick: add}, "Add an agent")),
+      el("button", {class: "pri" + (active.length ? " wide" : ""), icon: "plus", onclick: add}, "Add an agent")),
     active.length ? el("div", {class: "list"}, rows) : wizard ? null : ui.empty("No agents yet."),
     removed.length ? el("details", {class: "fold"}, el("summary", {}, `Removed (${removed.length})`), el("div", {class: "list"}, removed.map(a => el("span", {class: "mute small"}, "@" + a.agent)))) : null);
   if (document.activeElement && document.activeElement.getAttribute("aria-label") === "Agent name" && wizard && !wizard.created) return;  // keep focus while typing

@@ -174,7 +174,7 @@ class Ops:
             '<div id=empty class=empty-state><p><b>No machines yet: add one.</b> Then agents can take turns on it, and you can book it for a task.</p></div>'
         return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
 <title>Machines - tqArena</title><link rel="icon" type="image/svg+xml" href="/static/ui/icon.svg">
-<link rel=stylesheet href="/static/ui/theme.css"><link rel=stylesheet href="/static/ui/ui.css"><link rel=stylesheet href="/static/ui/tasks.css"><script src="/static/ui/theme.js"></script>
+<link rel=stylesheet href="/static/ui/theme.css"><link rel=stylesheet href="/static/ui/ui.css"><link rel=stylesheet href="/static/ui/task-bar.css"><link rel=stylesheet href="/static/ui/tasks.css"><script src="/static/ui/theme.js"></script>
 </head><body><div id=notice hidden></div><header id=tasksHeader></header><main id=view role=tabpanel aria-label=Machines class=board-page>
 <div class=section-head><div><h2>Machines</h2><p class=help>One agent or person at a time uses the GPU or the CPU of a machine.</p></div>
 <button id=add class=pri data-icon=plus>Add a machine</button></div>
@@ -189,7 +189,7 @@ A claim ends by itself unless it is renewed. A first list of machines can come f
 <label class=field><span>Description</span><input name=desc placeholder="GPU box, 24 GB" autocomplete=off></label>
 <p id=addMsg class=field-error role=alert data-icon=warn hidden></p>
 <div class=dialog-actions><button type=button data-close>Cancel</button><button class=pri type=submit>Add machine</button></div></form></dialog>
-<script src="/static/ui/ui.js"></script><script src="/static/ui/tasks.js"></script><script>
+<script src="/static/ui/ui.js"></script><script src="/static/ui/task-bar.js"></script><script src="/static/ui/tasks.js"></script><script>
 arenaTasks.header("machines");
 const box=document.getElementById("machineDialog"),form=document.getElementById("addMachine"),problem=document.getElementById("addMsg");
 async function redraw(){{const page=new DOMParser().parseFromString(await (await fetch("/ops/slots")).text(),"text/html"),now=[...document.querySelectorAll("[data-part]")];

@@ -30,7 +30,10 @@ needs {resource, machine, hours}, priority 0-9, branch, commit, results, labels,
 States: queued -> claimed -> planned -> building -> gating -> review -> done, plus blocked (resumes where it stopped)
 and cancelled; review -> building is allowed for rework. Arena checks only what it can check:
 plan before `planned`, commit before `gating` (a task without a branch, coding session or container may write `results`
-instead, and then its own agent cannot approve it), gate report before `review` / `done`, every machine claim released
+instead, and then its own agent cannot approve it. With a commit the agent can finish the task itself only if tqArena finds
+that commit on its own computer: in the folder of the linked coding session, or in a git folder with the name of the project,
+inside `TQ_ARENA_WORKSPACES` or directly in the home folder or its `code`, `projects`, `src`, `dev`. It cannot tell whether the
+commit belongs to the task), gate report before `review` / `done`, every machine claim released
 before `done`. The human follows the same rules.
 
 Open a card from Tasks and choose **Copy task link** to share the card and its
@@ -103,7 +106,9 @@ shows the 10 latest per view.
 `GET/PUT /api/loom/memory {"provider": "hindsight" | "builtin" | "none", "url", "key_file"}`. Hindsight
 (vectorize-io/hindsight, MIT) is the default once its URL is set; without one Loom uses a small keyword store in its own
 database. The key stays in a chmod-600 file on the Arena host, never in the database. A task that ends (done or
-cancelled) is written to the shared bank `loom-tasks` in the background; agents keep notes with `remember` (bank
+cancelled) is kept in that database first and is then sent to the shared bank `loom-tasks` in the background. What a server
+that is off has missed is sent later, in order, also after a restart; `waiting` says how many. Until then a search uses the
+keyword store and its answer has a `note`. With `none` nothing is kept. Agents keep notes with `remember` (bank
 `agent-<name>`) and search with `recall` (scope tasks / mine / both).
 Example: Hindsight in Docker on a LAN host (API :18888), with fact extraction on a local model, so nothing leaves the LAN.
 

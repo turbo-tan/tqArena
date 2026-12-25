@@ -306,6 +306,7 @@ async def lifespan(_):
     get_store()
     provider_manager.recover()
     connectors_manager.recover()
+    loom.shared.start()
     workspace_extras.loop_task = asyncio.create_task(workspace_extras.loop())
     ops_task = ops.start() if ops else None
     engine_start = asyncio.create_task(local_engine.resume())
@@ -323,6 +324,7 @@ async def lifespan(_):
         await asyncio.gather(startup, return_exceptions=True)
         await provider_manager.close()
         await connectors_manager.close()
+        await loom.shared.close()
         await rooms_manager.close()
         for item in list(active_runs.values()):
             item["status"] = "interrupted"
@@ -388,7 +390,7 @@ async def three_asset(path: str):
 
 
 # Shared look and behaviour of all pages (docs/design.md, section 3). A fixed list like VENDOR_TYPES, no build step.
-UI_TYPES = {"presence.js": "application/javascript", "agent-status.js": "application/javascript", "switcher.js": "application/javascript", "switcher.css": "text/css", "thread-view.js": "application/javascript", "thread-view.css": "text/css", "theme.css": "text/css", "ui.css": "text/css", "chat.css": "text/css", "rooms.css": "text/css", "places.css": "text/css",
+UI_TYPES = {"task-bar.js": "application/javascript", "task-bar.css": "text/css", "presence.js": "application/javascript", "agent-status.js": "application/javascript", "switcher.js": "application/javascript", "switcher.css": "text/css", "thread-view.js": "application/javascript", "thread-view.css": "text/css", "theme.css": "text/css", "ui.css": "text/css", "chat.css": "text/css", "rooms.css": "text/css", "places.css": "text/css",
             "theme.js": "application/javascript", "ui.js": "application/javascript", "shell.js": "application/javascript",
             "settings.js": "application/javascript", "sign-in.js": "application/javascript", "scene.js": "application/javascript",
             "preview.js": "application/javascript", "pictures.js": "application/javascript", "searches.js": "application/javascript",

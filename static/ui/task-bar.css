@@ -1,0 +1,32 @@
+/* The tabs of Tasks in the header row, and the list of projects (task-bar.js). */
+:is([data-place=tasks] #main>header,#tasksHeader){container:task-head/inline-size}
+.task-bar,.task-bar [role=tablist]{display:flex;flex:none;align-items:center;gap:2px}
+.task-bar [role=tab]{position:relative;min-width:var(--target);padding-inline:10px}
+.task-bar .count{min-width:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:600;line-height:18px;text-align:center}
+.task-bar .narrow,#taskBack{display:none}
+/* The menu of a page is three dots above each other */
+.upright::before,[data-place=tasks] #moreMenuToggle::before{transform:rotate(90deg)}
+@container task-head (max-width:680px){.task-bar:not(.many) .word{display:none}}
+@container task-head (max-width:940px){.task-bar.many .word{display:none}}
+@media(max-width:800px){
+  .task-bar,.task-bar [role=tablist]{gap:0}
+  .task-bar .word,.task-bar .wide{display:none}
+  .task-bar [role=tab]{width:var(--target);padding:0}
+  .task-bar button::before{width:21px;height:21px}
+  .task-bar .narrow,#taskBack{display:inline-flex}
+  .task-bar .count{position:absolute;top:3px;right:2px;min-width:16px;padding:0 4px;font-size:11px;line-height:16px}
+  [data-place=tasks] #main>header{gap:0}
+  /* With a task or a chat open the row is for its name; the button with the arrow goes back to the tabs. */
+  [data-place=tasks] .task-bar.opened{display:none}
+  [data-place=tasks] #chatTitle{flex:1;justify-content:flex-start;padding-inline:6px}
+  [data-place=tasks] #main>header>.sp:has(~.opened){display:none}
+}
+/* Six buttons and the one of the sidebar leave no room for a word: the marked icon says where you are. */
+@media(max-width:389px){
+  header:has(>.task-bar.full)>:is(#placeTitle,.place-title){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+
+.project-row{display:flex;gap:2px}.project-row[hidden]{display:none}.project-row>:first-child{flex:1;min-width:0}
+.menu .project-row .project-pin{flex:none;width:var(--target);justify-content:center;padding:0;color:var(--muted)}
+.menu .project-row .project-pin[aria-checked=true]{background:var(--accent-soft);color:var(--accent)}.menu .project-row .project-pin[aria-checked]::after{content:none}
+.project-menu>input{width:100%;margin-bottom:6px}.project-menu>.help{margin:6px 10px}

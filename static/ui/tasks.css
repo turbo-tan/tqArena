@@ -1,6 +1,6 @@
 /* The header and small parts shared by the pages of Tasks: tasks and agents, calendar, machines. */
-#tasksHeader{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4)}
-#tasksHeader:empty{min-height:60px}
+#tasksHeader{flex:none;display:flex;align-items:center;gap:var(--space-2);min-height:56px;padding:6px var(--space-4)}
+#tasksHeader .place-title{min-width:0;overflow:hidden;font-size:var(--size-section);font-weight:600;text-overflow:ellipsis;white-space:nowrap}#tasksHeader .sp{flex:1}
 .mute{color:var(--muted)}.small{font-size:var(--size-small)}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
 .section-head{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-2)}
@@ -15,7 +15,7 @@
 .board-page td{vertical-align:top}.board-page tr:last-child td{border-bottom:0}
 .board-page td b+.mute{display:block}
 @media(max-width:800px){
-  #tasksHeader{padding:var(--space-2) var(--space-3)}#tasksHeader [role=tablist]{flex:1 1 100%;flex-wrap:wrap}#tasksHeader [role=tab]{padding-inline:12px}
+  #tasksHeader{gap:0;min-height:52px;padding:4px var(--space-2)}#tasksHeader .back{flex:none;width:var(--target);padding:0}#tasksHeader .back span{display:none}
   .board-page{padding-inline:var(--space-3)}
   .board-page tr:has(th){display:none}
   .board-page tr{display:grid;gap:2px;padding:var(--space-3)}.board-page tr+tr{border-top:1px solid var(--line)}
